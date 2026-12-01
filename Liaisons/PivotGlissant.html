@@ -1,0 +1,1891 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Pivot glissant orientable</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : planche de dessin à gauche (le symbole), pupitre de réglage à droite ; une colonne sur téléphone. */
+:root {
+  --bg: #eef1f4;          /* fond de page, gris bleuté */
+  --surface: #ffffff;     /* pupitre */
+  --paper: #fbfcfd;       /* feuille de dessin (sert aussi de « fond blanc » qui masque les parties cachées) */
+  --grid: #e3e8ee;        /* quadrillage de la feuille */
+  --fg: #1b2430;
+  --muted: #5d6b7c;
+  --line: #d3dae3;
+  --accent: #1f5fae;      /* bleu « cartouche » */
+  --accent-soft: #e4eefa;
+  --ok: #1d7a4a;
+  --ok-soft: #e2f3ea;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141a22; --surface: #1c2430; --paper: #f4f6f8; --grid: #dfe5ec;
+    --fg: #e6ebf1; --muted: #9aa8b8; --line: #2f3a48; --accent: #7fb0f0; --accent-soft: #23344b;
+    --ok: #6fd29d; --ok-soft: #1d3a2c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141a22; --surface: #1c2430; --paper: #f4f6f8; --grid: #dfe5ec;
+  --fg: #e6ebf1; --muted: #9aa8b8; --line: #2f3a48; --accent: #7fb0f0; --accent-soft: #23344b;
+  --ok: #6fd29d; --ok-soft: #1d3a2c; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+header h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.7rem; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.main.dessous { grid-template-columns: minmax(0, 1fr); }             /* réglages sous la figure */
+.main.dessous .stage { aspect-ratio: 16 / 9; max-height: 72vh; }   /* figure pleine largeur, mais pas plus haute que l'écran */
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-start; justify-content: space-between; }
+header .titre { min-width: 0; flex: 1 1 420px; }
+#layoutBtn { flex: none; }
+
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; }
+.chip { font-size: .82rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.norm { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.persp { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.readout { margin-left: auto; font-family: var(--font-mono); font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage {
+  position: relative; width: 100%; max-width: 100%; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; touch-action: none; cursor: grab; border: 1px solid var(--line);
+}
+.stage:active { cursor: grabbing; }
+.stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.stage svg { width: 100%; height: 100%; display: block; }
+.tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 2; cursor: default; }
+.tools button { background: var(--surface); min-width: 2.4rem; font-variant-numeric: tabular-nums; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.sheet:fullscreen { border-radius: 0; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+.sheet:fullscreen .stage { aspect-ratio: auto; flex: 1 1 auto; min-height: 0; }
+.hint { font-size: .82rem; color: var(--muted); margin: 0; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 18px; min-width: 0; }
+.group { display: grid; gap: 8px; }
+.group h2 { font-family: var(--font-display); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
+.slider { display: grid; grid-template-columns: 5.4rem auto minmax(0, 1fr) auto 4.4rem; align-items: center; gap: 6px; }
+.slider label { font-size: .92rem; }
+.slider .pas { min-width: 2.1rem; padding: 4px 6px; }
+.num { display: flex; align-items: center; gap: 2px; }
+.num input { width: 100%; min-width: 0; font: inherit; font-family: var(--font-mono); font-size: .88rem; text-align: right; font-variant-numeric: tabular-nums;
+  color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 4px 4px; -moz-appearance: textfield; }
+.num input::-webkit-outer-spin-button, .num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num input.stuck { color: var(--ok); background: var(--ok-soft); border-color: transparent; font-weight: 600; }
+.num span { font-size: .85rem; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+button, select {
+  font: inherit; font-size: .88rem; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.check { display: flex; gap: 8px; align-items: center; font-size: .92rem; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.code { display: grid; gap: 6px; }
+.code pre {
+  margin: 0; padding: 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: .8rem; overflow-x: auto; white-space: pre;
+}
+.copyrow { display: flex; gap: 8px; align-items: center; }
+.copyrow span { font-size: .82rem; color: var(--ok); }
+.dl { display: grid; gap: 6px; padding-top: 4px; }
+.dl button { justify-self: start; background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.dl button:disabled { background: var(--surface); color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+.dlnote { margin: 0; font-size: .82rem; color: var(--muted); }
+.dlnote code { font-family: var(--font-mono); font-size: .78rem; }
+
+.refs { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
+.refs h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; margin: 0; }
+.refs p { margin: 0; color: var(--muted); font-size: .9rem; max-width: 80ch; }
+.refgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.ref { display: grid; gap: 4px; }
+.ref .mini { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; aspect-ratio: 16 / 10; }
+.ref .mini svg { width: 100%; height: 100%; display: block; }
+.ref b { font-size: .88rem; }
+.vec { position: relative; display: inline-block; font-family: Georgia, "Times New Roman", serif; font-style: italic; padding-top: .15em; }
+.vec::after { content: "\2192"; position: absolute; left: 50%; transform: translateX(-50%); top: -.55em; font-size: .75em; font-style: normal; line-height: 1; }
+.ref span { font-size: .8rem; color: var(--muted); font-family: var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="titre">
+    <h1>Pivot glissant orientable</h1>
+    <p>Le symbole de la liaison pivot glissant d'axe (A, <span class="vec" id="axeNom2">x</span>) est un seul objet 3D, projeté sous l'orientation choisie (azimut, élévation, roulis). Quand l'axe est dans le plan de la feuille ou perpendiculaire à celle-ci, la page affiche le symbole plan normalisé du tableau des liaisons.</p>
+    </div>
+    <button type="button" id="layoutBtn" aria-label="Changer la position des réglages">Réglages : à droite</button>
+  </header>
+
+  <div class="main">
+    <section class="sheet" aria-label="Symbole">
+      <div class="status">
+        <span id="chip" class="chip persp">Perspective</span>
+        <span id="chip2" class="chip" hidden></span>
+        <span class="readout" id="readout">az 45,0° · él 35,3°</span>
+      </div>
+      <div class="stage" id="stage" tabindex="0" aria-label="Zone de dessin : glisser pour faire tourner le symbole, flèches du clavier pour un réglage fin">
+        <svg id="svg" viewBox="-400 -300 800 600" role="img" aria-label="Symbole de la liaison pivot glissant"></svg>
+        <div class="tools" id="tools">
+          <button type="button" id="zIn" aria-label="Agrandir la figure">+</button>
+          <button type="button" id="zOut" aria-label="Réduire la figure">−</button>
+          <button type="button" id="z11" aria-label="Taille initiale">1:1</button>
+          <button type="button" id="fs">Plein écran</button>
+        </div>
+      </div>
+      <p class="hint">Glisser horizontalement change l'azimut (rotation autour de <span class="vec">y</span>), verticalement l'élévation ; Maj + glisser change le roulis (rotation dans le plan de la feuille). Clavier : flèches pour azimut et élévation, Page préc./suiv. pour le roulis (Maj : pas de 5°). Molette ou pincement : zoom.</p>
+    </section>
+
+    <aside class="panel" aria-label="Réglages">
+      <div class="group">
+        <h2>Angle de vue</h2>
+        <div class="slider"><label for="az">Azimut</label><button type="button" class="pas" data-pas="az,-1" aria-label="Azimut moins 1 degré">−</button><input id="az" type="range" min="-180" max="180" step="0.5" value="45"><button type="button" class="pas" data-pas="az,1" aria-label="Azimut plus 1 degré">+</button><span class="num"><input id="azNum" type="text" inputmode="decimal" aria-label="Azimut en degrés" value="45"><span>°</span></span></div>
+        <div class="slider"><label for="el">Élévation</label><button type="button" class="pas" data-pas="el,-1" aria-label="Élévation moins 1 degré">−</button><input id="el" type="range" min="-90" max="90" step="0.5" value="35.26"><button type="button" class="pas" data-pas="el,1" aria-label="Élévation plus 1 degré">+</button><span class="num"><input id="elNum" type="text" inputmode="decimal" aria-label="Élévation en degrés" value="35,3"><span>°</span></span></div>
+        <div class="slider"><label for="ro">Roulis</label><button type="button" class="pas" data-pas="ro,-1" aria-label="Roulis moins 1 degré">−</button><input id="ro" type="range" min="-180" max="180" step="0.5" value="0"><button type="button" class="pas" data-pas="ro,1" aria-label="Roulis plus 1 degré">+</button><span class="num"><input id="roNum" type="text" inputmode="decimal" aria-label="Roulis en degrés" value="0"><span>°</span></span></div>
+        <div class="buttons" role="group" aria-label="Vues prédéfinies">
+          <button type="button" data-vue="bout">Vue de bout</button>
+          <button type="button" data-vue="cote">Vue de côté</button>
+          <button type="button" data-preset="-45,35.26">Isométrique descendante</button>
+          <button type="button" data-preset="45,35.26">Isométrique montante</button>
+        </div>
+        <label class="check"><input id="snap" type="checkbox" checked> Aimanter les valeurs planes : azimut et roulis 0°, ±90°, 180° ; élévation 0° (± 5°)</label>
+      </div>
+
+      <div class="group">
+        <h2>Axe du pivot glissant</h2>
+        <div class="buttons" role="group" aria-label="Axe du pivot glissant">
+          <button type="button" class="on" data-axe="x">(A, <span class="vec">x</span>)</button>
+          <button type="button" data-axe="y">(A, <span class="vec">y</span>)</button>
+          <button type="button" data-axe="z">(A, <span class="vec">z</span>)</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Représentation</h2>
+        <div class="row">
+          <div class="buttons" role="group" aria-label="Couleurs">
+            <button type="button" id="palRB" class="on">Rouge / bleu</button>
+            <button type="button" id="palCO">Cyan / orange</button>
+          </div>
+        </div>
+        <div class="row">
+          <label for="tige" style="font-size:.92rem">Tige de 2</label>
+          <select id="tige">
+            <option value="0,1,-1" selected>45° vers −z (bord du cylindre vu de dessus)</option>
+            <option value="0,1,0">suivant y</option>
+            <option value="0,1,1">45° vers +z</option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="check"><input id="soud" type="checkbox"> Soudure (3D)</label>
+          <label class="check"><input id="pc" type="checkbox"> Point au centre (vue de bout)</label>
+          <label class="check"><input id="dirs" type="checkbox" checked> Point A et vecteur <span class="vec" id="axeNom">x</span></label>
+          <label class="check"><input id="triedre" type="checkbox" checked> Trièdre</label>
+        </div>
+      </div>
+
+      <div class="group code">
+        <h2>Code TikZ correspondant</h2>
+        <pre id="tikz"></pre>
+        <div class="copyrow"><button type="button" id="copy">Copier</button><span id="copied" hidden>Copié</span></div>
+        <div class="dl">
+          <button type="button" id="dl" disabled>Télécharger le fichier LaTeX (.zip)</button>
+          <p class="dlnote" id="dlNote">Archive prête à compiler avec pdflatex : <code>pivot-glissant.tex</code> (le dessin affiché) et <code>schema-cinematique-lib.tex</code> (la bibliothèque).</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="refs">
+    <h2>Symboles plans normalisés</h2>
+    <p>Ce sont les deux vues du tableau, celles du pivot sans les butées : l'arbre se voit à travers le boîtier en vue de côté, et en vue de bout le support rejoint le centre du cercle (l'arbre le traverse). \PivotGlissantEspace (et ce démonstrateur) bascule sur elles dès que l'axe devient parallèle ou perpendiculaire à la feuille, quelle que soit l'orientation.</p>
+    <div class="refgrid">
+      <div class="ref"><div class="mini"><svg id="refCote" viewBox="-260 -150 520 300" role="img" aria-label="Vue de côté normalisée"></svg></div><b>Vue de côté</b><span>axe dans le plan de la feuille — \PivotGlissantPlan{cote}</span></div>
+      <div class="ref"><div class="mini"><svg id="refBout" viewBox="-260 -150 520 300" role="img" aria-label="Vue de bout normalisée"></svg></div><b>Vue de bout</b><span>axe perpendiculaire à la feuille — \PivotGlissantPlan{bout}</span></div>
+    </div>
+  </section>
+</div>
+
+<script type="text/plain" id="libtex">
+% =====================================================================
+%  schema-cinematique-lib.tex : bibliothèque de symboles pour schémas cinématiques
+%  À charger dans le PRÉAMBULE (après \documentclass[tikz]{standalone}) :  \input{schema-cinematique-lib}
+%  Chaque symbole est défini une fois (dimensions ci-dessous) puis appelé avec un centre
+%  (nom de point), un angle (direction de l'axe) et la couleur de la pièce.
+%  Convention : angle 0 = axe horizontal, la face de la roue est alors verticale.
+%  Ordre de dessin : roue -> Pivot (fond blanc) -> arbre.
+%  Pivot de taille différente : entourer l'appel d'un groupe {\renewcommand{\pivL}{..}\renewcommand{\pivH}{..}\Pivot{..}{..}{..}{..}}
+%  Les couleurs des pièces et les dimensions du train sont définies dans chaque schéma.
+%  CONVENTION DES SCHÉMAS CINÉMATIQUES (validée le 30/11/2026) :
+%    - une couleur par pièce ; les pièces sont tracées en traits CONTINUS ;
+%    - les directions de base sont tracées en POINTILLÉS (\AxeBase, \AxeBaseStyle = densely dashed), pour ne pas les confondre avec les pièces ;
+%    - la base Ri prend la couleur de la pièce i (association par la couleur).
+%    (La convention « R0 noir plein, R1 bleu tireté, R2 vert pointillé, R3 rouge tiret-point » reste celle des figures de changement de base seules.)
+% =====================================================================
+\usetikzlibrary{arrows.meta,calc,patterns}
+% Vecteurs : \vv{x_0} (indice DANS l'accolade). Booléen \UtiliserEsvect (vrai par défaut), comme Template/Commun.tex
+\ifcsname ifUtiliserEsvect\endcsname\else\expandafter\newif\csname ifUtiliserEsvect\endcsname\UtiliserEsvecttrue\fi
+\ifUtiliserEsvect\usepackage{esvect}\else\providecommand{\vv}[1]{\vec{#1}}\fi
+
+% ---------- Dimensions communes (modifiables) ----------
+\newcommand{\poulieL}{0.38}      % longueur des bords d'une poulie
+\newcommand{\LongDent}{.5}      % longueur du trait de dent d'une roue conique
+\newcommand{\dentL}{0.36}     % largeur d'une dent (roue ET couronne)
+\newcommand{\jeuDents}{0.08}  % jeu visible entre deux dents en prise (réparti : chaque roue/couronne rentre de jeuDents/2)
+\newcommand{\pivL}{0.75}      % pivot : longueur du boîtier (le long de l'axe)
+\newcommand{\pivH}{0.35}      % pivot : hauteur du boîtier
+\newcommand{\pivButee}{0.15}  % pivot : distance butée <-> boîtier
+\newcommand{\pivButeeL}{0.41} % pivot : longueur d'une butée
+\newcommand{\pivDepasse}{0.14} % pivot : dépassement de l'axe au-delà de chaque butée
+\newcommand{\batiH}{0.675}    % bâti : distance centre pivot -> sol
+\newcommand{\batiL}{1.0}      % bâti : largeur du trait de sol
+\newcommand{\hachPas}{0.23}   % hachures : pas
+\newcommand{\hachDx}{0.12}    % hachures : décalage horizontal
+\newcommand{\hachDy}{0.22}    % hachures : longueur verticale
+\newif\ifBatiPatch \BatiPatchfalse   % vrai : bâti = bande hachurée (motif) sous le trait de sol, au lieu de traits obliques
+\newcommand{\batiPatchH}{0.15} % bâti (motif) : hauteur de la bande hachurée
+\newcommand{\couronneExt}{0.45} % couronne : prolongement entre dent et carter
+\newcommand{\helA}{0.11}        % liaison hélicoïdale : amplitude de la sinusoïde
+\newcommand{\helPeriodes}{2}  % liaison hélicoïdale : nombre de périodes sur toute la longueur du boîtier (sinus de 0 à 0)
+
+% ---------- Styles de traits ----------
+\tikzset{
+  thick_line/.style={line width=1.4pt},
+  pivot_box/.style={line width=2.0pt},
+  stop_line/.style={line width=2.0pt},
+  bord_poulie/.style={line width=1.4pt},
+  bati_tige/.style={line width=1.4pt},
+  ground_base/.style={line width=2.4pt},
+  ground_hatch/.style={line width=1.4pt},
+  axe_base/.style={-{Stealth}, line width=0.8pt, densely dashed, draw=black},   % axes d'un repère : toujours en pointillés
+  vec_arrow/.style={-{Stealth}, line width=1.1pt, draw=black},
+  num_circle/.style={circle, draw, line width=1pt, inner sep=1.2pt, font=\large, minimum size=6.5mm}
+}
+
+% ---------- Symboles ----------
+% \Hachures{origine}{angle}{nombre}{couleur} : traits de hachure à partir de l'origine
+\newcommand{\Hachures}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \foreach \k in {0,...,\numexpr#3-1\relax}
+      \draw[ground_hatch,#4] (\k*\hachPas,0) -- (\k*\hachPas-\hachDx,-\hachDy);
+  \end{scope}}
+
+% \Bati{centre pivot}{angle}{couleur} : tige + sol hachuré sous un pivot
+%   (\BatiPatchtrue : bande hachurée à motif sous le trait de sol)
+\newcommand{\Bati}[3]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \draw[bati_tige,#3] (0,-\pivH/2) -- (0,-\batiH);
+    \draw[ground_base,#3] (-\batiL/2,-\batiH) -- (\batiL/2,-\batiH);
+    \ifBatiPatch
+      \fill[pattern=north east lines,pattern color=#3] (-\batiL/2,-\batiH-0.02) rectangle (\batiL/2,-\batiH-\batiPatchH);
+    \else
+      \Hachures{-\batiL/2+0.1,-\batiH}{0}{5}{#3}
+    \fi
+  \end{scope}}
+
+% \Pivot{nom du centre}{angle}{couleur boîtier}{couleur arbre}
+%   boîtier (fond blanc) + axe qui le traverse et dépasse de chaque butée + 2 butées.
+%   Crée deux points réutilisables aux extrémités de l'axe : <nom>A (côté -x local) et <nom>B (côté +x local),
+%   par exemple PivG -> PivGA et PivGB :  \draw[thick_line,c25] (PivGA) -- (R25);
+\newcommand{\Pivot}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \draw[pivot_box,#3,fill=white] (-\pivL/2,-\pivH/2) rectangle (\pivL/2,\pivH/2);
+    \draw[thick_line,#4] (-\pivL/2-\pivButee-\pivDepasse,0) -- (\pivL/2+\pivButee+\pivDepasse,0);
+    \draw[stop_line,#4] (-\pivL/2-\pivButee,-\pivButeeL/2) -- (-\pivL/2-\pivButee,\pivButeeL/2);
+    \draw[stop_line,#4] ( \pivL/2+\pivButee,-\pivButeeL/2) -- ( \pivL/2+\pivButee,\pivButeeL/2);
+    \coordinate (#1A) at (-\pivL/2-\pivButee-\pivDepasse,0);
+    \coordinate (#1B) at ( \pivL/2+\pivButee+\pivDepasse,0);
+  \end{scope}}
+
+% \LiaisonHelicoidale{nom du centre}{angle}{couleur boîtier}{couleur arbre}
+%   boîtier (fond blanc) + sinusoïde de la couleur de l'arbre, sur toute la longueur du boîtier : \helPeriodes périodes, de 0 à 0,
+%   donc elle prolonge l'arbre d'un bord à l'autre.
+%   Crée les points <nom>A (côté -x local) et <nom>B (côté +x local) sur les bords du boîtier, pour y relier l'arbre.
+\newcommand{\LiaisonHelicoidale}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \draw[pivot_box,#3,fill=white] (-\pivL/2,-\pivH/2) rectangle (\pivL/2,\pivH/2);
+    \draw[thick_line,#4] plot[domain=0:1,samples=41,variable=\u] ({(\u-0.5)*\pivL},{\helA*sin(360*\helPeriodes*\u)});
+    \coordinate (#1A) at (-\pivL/2,0);
+    \coordinate (#1B) at ( \pivL/2,0);
+  \end{scope}}
+
+% \PivotBati{centre}{angle}{couleur bâti}{couleur arbre} : pivot posé sur le bâti
+\newcommand{\PivotBati}[4]{\Bati{#1}{#2}{#3}\Pivot{#1}{#2}{#3}{#4}}
+
+% \RoueDentee{centre}{diamètre}{angle de l'axe}{couleur}
+%   les dents sont tracées à diamètre/2 - jeuDents/2 : deux roues tangentes laissent donc un jeu \jeuDents
+\newcommand{\RoueDentee}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#3]
+    \draw[thick_line,#4] (0,-#2/2+\jeuDents/2) -- (0,#2/2-\jeuDents/2);
+    \draw[stop_line,#4] (-\dentL/2,-#2/2+\jeuDents/2) -- (\dentL/2,-#2/2+\jeuDents/2);
+    \draw[stop_line,#4] (-\dentL/2, #2/2-\jeuDents/2) -- (\dentL/2, #2/2-\jeuDents/2);
+  \end{scope}}
+
+% \Poulie{centre}{diamètre}{angle de l'axe}{couleur}   (comme \RoueDentee, mais avec des bords fins : style bord_poulie)
+\newcommand{\Poulie}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#3]
+    \draw[thick_line,#4] (0,-#2/2) -- (0,#2/2);
+    \draw[bord_poulie,#4] (-\poulieL/2,-#2/2) -- (\poulieL/2,-#2/2);
+    \draw[bord_poulie,#4] (-\poulieL/2, #2/2) -- (\poulieL/2, #2/2);
+  \end{scope}}
+
+% \Couronne{centre}{diamètre}{angle de l'axe}{couleur}{profondeur du carter}
+%   dents reculées de jeuDents/2 vers l'extérieur (denture intérieure : le jeu avec les roues s'ajoute).
+%   La profondeur est SIGNÉE : > 0 carter du côté +x local, < 0 carter du côté -x local (symétrique).
+\newcommand{\Couronne}[5]{%
+  \pgfmathsetmacro{\hachDebut}{ifthenelse(#5>0,0.3488*#5,0.7767*#5)}% hachures du carter placées à même proportion
+  \begin{scope}[shift={(#1)},rotate=#3]
+    \draw[stop_line,#4] (-\dentL/2,-#2/2-\jeuDents/2) -- (\dentL/2,-#2/2-\jeuDents/2);
+    \draw[stop_line,#4] (-\dentL/2, #2/2+\jeuDents/2) -- (\dentL/2, #2/2+\jeuDents/2);
+    \draw[thick_line,#4] (0,#2/2+\jeuDents/2) -- (0,#2/2+\couronneExt) -- (#5,#2/2+\couronneExt)
+                         -- (#5,-#2/2-\couronneExt) -- (0,-#2/2-\couronneExt) -- (0,-#2/2-\jeuDents/2);
+    \Hachures{\hachDebut,-#2/2-\couronneExt}{0}{5}{#4}
+  \end{scope}}
+
+% \CouronneFlasque{centre}{diamètre}{angle}{couleur}{profondeur (signée)}{chanfrein dx}{chanfrein dy}
+%   couronne NON liée au bâti : dents, prolongement \couronneExt, trait plat, chanfrein, puis flasque
+%   perpendiculaire à l'axe, à la distance « profondeur » (>0 côté +x local, <0 côté -x local).
+%   Pas de hachures. L'arbre de la pièce peut être relié au milieu du flasque : point <centre> + (profondeur,0).
+\newcommand{\CouronneFlasque}[7]{%
+  \pgfmathsetmacro{\cfx}{#5-sign(#5)*#6}%
+  \begin{scope}[shift={(#1)},rotate=#3]
+    \draw[stop_line,#4] (-\dentL/2,-#2/2-\jeuDents/2) -- (\dentL/2,-#2/2-\jeuDents/2);
+    \draw[stop_line,#4] (-\dentL/2, #2/2+\jeuDents/2) -- (\dentL/2, #2/2+\jeuDents/2);
+    \draw[thick_line,#4] (0,#2/2+\jeuDents/2) -- (0,#2/2+\couronneExt) -- (\cfx,#2/2+\couronneExt)
+                         -- (#5,#2/2+\couronneExt-#7) -- (#5,-#2/2-\couronneExt+#7)
+                         -- (\cfx,-#2/2-\couronneExt) -- (0,-#2/2-\couronneExt) -- (0,-#2/2-\jeuDents/2);
+  \end{scope}}
+
+% \DentsCouronne{centre}{diamètre}{angle}{couleur}
+%   couronne réduite à ses deux dents + leur prolongement \couronneExt (à relier au bâti par le schéma lui-même)
+\newcommand{\DentsCouronne}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#3]
+    \draw[stop_line,#4] (-\dentL/2,-#2/2-\jeuDents/2) -- (\dentL/2,-#2/2-\jeuDents/2);
+    \draw[stop_line,#4] (-\dentL/2, #2/2+\jeuDents/2) -- (\dentL/2, #2/2+\jeuDents/2);
+    \draw[thick_line,#4] (0,#2/2+\jeuDents/2) -- (0,#2/2+\couronneExt);
+    \draw[thick_line,#4] (0,-#2/2-\jeuDents/2) -- (0,-#2/2-\couronneExt);
+  \end{scope}}
+
+% \Roue{centre}{angle}{demi-longueur}{couleur} : roue vue de dessus (trait + deux bords arrondis) ; l'axe de rotation est perpendiculaire en son milieu
+\newcommand{\Roue}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \draw[thick_line,#4] (-#3,0) -- (#3,0);
+    \draw[thick_line,#4] (-#3+0.05,0.17) .. controls (-#3-0.03,0.07) and (-#3-0.03,-0.07) .. (-#3+0.05,-0.17);
+    \draw[thick_line,#4] ( #3-0.05,0.17) .. controls ( #3+0.03,0.07) and ( #3+0.03,-0.07) .. ( #3-0.05,-0.17);
+  \end{scope}}
+
+% \Soudure{point}{angle}{taille}{couleur} : petit triangle plein = liaison encastrement poulie/arbre (ou pignon/arbre)
+\newcommand{\Soudure}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \fill[#4] (0,0) -- (-#3,0) -- (0,#3) -- cycle;
+  \end{scope}}
+
+% \DentConique{point}{angle}{couleur}{demi-angle du cône (°)} : trait oblique traversant le point (extrémité d'un arbre portant un pignon conique)
+\newcommand{\DentConique}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \draw[thick_line,#3] (0,0) +(#4:\LongDent/2) -- +(#4:-\LongDent/2);
+  \end{scope}}
+
+% \RoueConique{centre}{angle}{demi-hauteur}{couleur}{sens}{demi-angle du cône (°)} : roue d'engrenage conique
+%   barre perpendiculaire à l'arbre (axe local x) + deux dents obliques (longueur \LongDent, centrées sur les extrémités de la barre),
+%   inclinées de « demi-angle » sur l'arbre ; pour que les deux roues d'un couple conique aient le même sommet, calculer ce demi-angle avec \AngleCone ;
+%   sens = 1 : dents orientées vers +x (le long de l'arbre), sens = -1 : vers -x (roue symétrique)
+\newcommand{\RoueConique}[6]{%
+  \begin{scope}[shift={(#1)},rotate=#2,xscale=#5]
+    \draw[thick_line,#4] (0,-#3) -- +(#6:\LongDent/2) -- +(#6:-\LongDent/2) -- (0,-#3) -- (0,#3) -- +(-#6:\LongDent/2) -- +(-#6:-\LongDent/2);
+  \end{scope}}
+
+% \AngleCone{\macro}{demi-hauteur}{distance au sommet} : range dans \macro le demi-angle (°) du cône d'une roue conique
+%   « distance au sommet » = distance, mesurée sur l'axe de la roue, entre sa barre et le sommet (point où les axes des deux roues se coupent)
+\newcommand{\AngleCone}[3]{\pgfmathsetmacro{#1}{atan((#2)/(#3))}}
+
+% ---------- Légendes positionnées par rapport à l'objet désigné ----------
+% style de texte par défaut (à redéfinir dans le schéma avec \tikzset{texte/.style={...}})
+\tikzset{texte/.style={font=\small,inner sep=0pt,align=center}}
+
+% \Legende{point visé}{hauteur}{texte}{style du trait} : texte placé « hauteur » au-dessus du point visé (bord inférieur du texte),
+%   relié au point par un trait vertical (style : dotted, dashed, solid...)
+\newcommand{\Legende}[4]{%
+  \node[texte,anchor=south,name=LegendeTmp,inner sep=1pt] at ($(#1)+(0,#2)$) {#3};
+  \draw[thick_line,#4] (#1) -- (LegendeTmp.south);}
+
+% \LegendeEntre{point gauche}{point droit}{hauteur}{texte}{style du trait} : texte à mi-chemin des deux points et relevé de « hauteur »,
+%   relié à chacun des deux points par un trait (qui rejoint les côtés du texte)
+\newcommand{\LegendeEntre}[5]{%
+  \node[texte,name=LegendeTmp] at ($(#1)!0.5!(#2)+(0,#3)$) {#4};
+  \draw[thick_line,#5] (#1) -- ([xshift=-2pt]LegendeTmp.west);
+  \draw[thick_line,#5] (#2) -- ([xshift=2pt]LegendeTmp.east);}
+
+% \NumPiece{point}{côté}{numéro}{couleur} : numéro de pièce (gras italique) à côté d'une roue
+%   côté = west : texte à droite du point (ancre ouest) ; east : texte à gauche du point.  Écart au point : \ecartNum
+\newcommand{\ecartNum}{0.25}
+\newcommand{\NumPiece}[4]{%
+  \def\cotePrevu{west}\def\coteDemande{#2}%
+  \ifx\coteDemande\cotePrevu\def\sensNum{1}\else\def\sensNum{-1}\fi
+  \node[anchor=#2,text=#4,font=\large,inner sep=0pt,
+        shift={({\sensNum*\ecartNum},0)}] at (#1) {#3};}
+
+% \Repere{centre}{numéro}{couleur} : numéro de pièce entouré
+\newcommand{\Repere}[3]{\node[num_circle,draw=#3,text=#3] at (#1) {#2};}
+
+% \Vecteur{départ}{arrivée}{étiquette}{décalage de l'étiquette par rapport au milieu}
+\newcommand{\Vecteur}[4]{%
+  \draw[vec_arrow,densely dashed] (#1) -- (#2);
+  \node[font=\Large] at ($(#1)!0.5!(#2)+(#4)$) {#3};}
+
+% ---------- Ajout (30/11/2026, schéma « véhicule ») ----------
+% \PivotOuvert{nom du centre}{angle}{couleur boîtier}{couleur arbre} : comme \Pivot, mais le boîtier est réduit à ses deux côtés
+%   parallèles à l'axe (pas de côtés d'extrémité) ; l'intérieur est blanc (masque ce qui passe dessous, ex. le trait du châssis).
+%   Crée <nom>A et <nom>B comme \Pivot.
+\newcommand{\PivotOuvert}[4]{%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \fill[white] (-\pivL/2,-\pivH/2) rectangle (\pivL/2,\pivH/2);
+    \draw[pivot_box,#3] (-\pivL/2,-\pivH/2) -- (\pivL/2,-\pivH/2) (-\pivL/2,\pivH/2) -- (\pivL/2,\pivH/2);
+    \draw[thick_line,#4] (-\pivL/2-\pivButee-\pivDepasse,0) -- (\pivL/2+\pivButee+\pivDepasse,0);
+    \draw[stop_line,#4] (-\pivL/2-\pivButee,-\pivButeeL/2) -- (-\pivL/2-\pivButee,\pivButeeL/2);
+    \draw[stop_line,#4] ( \pivL/2+\pivButee,-\pivButeeL/2) -- ( \pivL/2+\pivButee,\pivButeeL/2);
+    \coordinate (#1A) at (-\pivL/2-\pivButee-\pivDepasse,0);
+    \coordinate (#1B) at ( \pivL/2+\pivButee+\pivDepasse,0);
+  \end{scope}}
+
+% \EngrenageConique{sommet}{angle de l'axe du pignon}{distance pignon -> sommet}{demi-hauteur du pignon}{couleur pignon}{couleur roue}{côté de la roue}
+%   Couple conique à axes perpendiculaires, de sommet commun <sommet> (intersection des deux axes).
+%   Pignon : barre à « distance » du sommet sur son axe (direction donnée par l'angle, le sommet étant du côté +x local).
+%   Roue : axe perpendiculaire passant par le sommet ; barre à « demi-hauteur du pignon » du sommet, côté +y local (côté = 1) ou -y local (côté = -1) ;
+%   sa demi-longueur vaut « distance », de sorte que les deux dents en prise sont sur la même génératrice.
+%   Jeu : chaque dent garde son angle nominal et recule de \jeuDents/2 perpendiculairement à la génératrice commune
+%   (recul le long de la barre du pignon : jeu/(2 cos a) ; le long de la barre de la roue : jeu/(2 sin a), a = demi-angle du pignon).
+%   Crée les points <sommet>Pign (milieu de la barre du pignon) et <sommet>Roue (milieu de la barre de la roue) pour y raccorder les arbres.
+\newcommand{\EngrenageConique}[7]{%
+  \AngleCone{\ecA}{#4}{#3}%
+  \pgfmathsetmacro{\ecHP}{#4-\jeuDents/(2*cos(\ecA))}%
+  \pgfmathsetmacro{\ecHR}{#3-\jeuDents/(2*sin(\ecA))}%
+  \pgfmathsetmacro{\ecAR}{90-\ecA}%
+  \pgfmathsetmacro{\ecAngR}{#2+#7*90}%
+  \begin{scope}[shift={(#1)},rotate=#2]
+    \coordinate (#1Pign) at (-#3,0);
+    \coordinate (#1Roue) at (0,{#7*#4});
+  \end{scope}
+  \RoueConique{#1Pign}{#2}{\ecHP}{#5}{1}{\ecA}
+  \RoueConique{#1Roue}{\ecAngR}{\ecHR}{#6}{-1}{\ecAR}}
+
+% ---------- Ajouts (30/11/2026, schéma « mécanisme à 3 solides », figures planes avec bases et angles) ----------
+\newcommand{\pivR}{0.27}       % pivot d'axe normal au plan : rayon du cercle
+\newcommand{\longBase}{2.35}   % longueur par défaut d'un vecteur de base
+\tikzset{
+  pivot_cercle/.style={line width=1.7pt},
+  fleche_base/.style={-{Stealth[length=3.4mm,width=2.6mm]}, line width=1.1pt},   % tête bien visible, même posée sur une barre de la même couleur
+  fleche_angle/.style={-{Stealth[length=2.8mm,width=2.2mm]}, line width=1.1pt},
+  etiquette/.style={font=\large, inner sep=1.5pt}
+}
+% \PivotNormal{centre}{couleur} : pivot d'axe perpendiculaire au plan de la figure (cercle à fond blanc, rayon \pivR)
+\newcommand{\PivotNormal}[2]{\draw[pivot_cercle,#2,fill=white] (#1) circle (\pivR);}
+% \Masse{centre}{rayon}{couleur} : point matériel / extrémité marquée (disque plein)
+\newcommand{\Masse}[3]{\fill[#3] (#1) circle (#2);}
+% \AxeBase{origine}{angle (°)}{longueur}{étiquette}{couleur}{décalage de l'étiquette (dx,dy) par rapport à la pointe}
+%   vecteur de base ; tracé suivant \AxeBaseStyle (par défaut densely dashed : convention « axes de bases en pointillés »).
+%   La pointe est accessible comme (AxeBaseFin) juste après l'appel.
+\newcommand{\AxeBaseStyle}{densely dashed}
+\newcommand{\AxeBase}[6]{%
+  \draw[fleche_base,#5,\AxeBaseStyle] (#1) -- ++(#2:#3) coordinate (AxeBaseFin);
+  \node[etiquette,text=#5] at ($(AxeBaseFin)+(#6)$) {#4};}
+% \ArcAngle{centre}{angle de départ}{angle d'arrivée}{rayon}{étiquette}{couleur}
+%   arc orienté (flèche à l'arrivée) entre deux directions issues du centre ;
+%   l'étiquette est placée à côté de l'arc, sur la bissectrice, à \ecartArc au-delà du rayon.
+\newcommand{\ecartArc}{0.32}
+\newcommand{\ArcAngle}[6]{%
+  \draw[fleche_angle,#6] ($(#1)+(#2:#4)$) arc[start angle=#2,end angle=#3,radius=#4];
+  \node[etiquette,text=#6] at ($(#1)+({(#2+#3)/2}:{#4+\ecartArc})$) {#5};}
+
+% =====================================================================
+%  TABLEAU DES LIAISONS : symboles normalisés en trois vues (perspective | vue de côté | vue de bout)
+%  Principe : chaque liaison est un objet 3D unique, défini dans le repère local (A, x, y, z) de la liaison
+%  (axe de la liaison = x). Les trois vues en sont des projections cohérentes :
+%     vue de côté : (x vers la droite, y vers le haut) ; vue de bout : (z vers la droite, y vers le haut) ;
+%     perspective : projections X, Y, Z de x, y, z (réglables : « descendante » ou « montante »).
+%  Pièces : 1 (bâti : arbre, butées, support) et 2 (boîtier, tige) ; couleurs \liaUn, \liaDeux ; vecteurs / point : \liaVec.
+%  Deux modes :  directions = vecteur de l'axe + point A (seules les directions utiles)
+%                complete   = une base complète à côté de chaque vue (version élèves)
+%  Deux fonctions à utiliser dans une tikzpicture :
+%     \PivotPlan[clés]{cote}  ou  \PivotPlan[clés]{bout}   symbole plan normalisé (clés : plan rotation=<angle>, plan miroir)
+%     \PivotEspace                                          symbole 3D sous l'orientation réglée par vue / vue roulis / perspective,
+%                                                           d'axe x, y ou z (clé axe) ;
+%                                                           il détecte l'axe parallèle à la feuille (-> \PivotPlan{cote})
+%                                                           et l'axe perpendiculaire à la feuille (-> \PivotPlan{bout}), orientés et retournés au besoin
+%  \SchemaPivot[clés] : les trois vues côte à côte (perspective | côté | bout), pour le tableau des liaisons.
+%  Réglages : \liaReglages{<clés>} (pour la suite du groupe) ou en option des macros.
+%  Préréglages : tableau directions (cyan/orange, directions, perspective descendante) ;
+%                tableau bases (rouge/bleu, base complète, perspective montante, sans soudure ; ajouter soudure pour l'afficher).
+% =====================================================================
+% ---------- dimensions communes (cm) ----------
+\newcommand{\liaL}{0.95}       % longueur du boîtier / du cylindre (le long de l'axe)
+\newcommand{\liaR}{0.205}      % rayon du cylindre = demi-hauteur du boîtier
+\newcommand{\liaJeu}{0.24}     % boîtier (cylindre) -> butée : même valeur dans les trois vues (un seul objet 3D)
+\newcommand{\liaButee}{2*\liaR}   % longueur d'une butée = diamètre du cylindre (formule : suit \liaR)
+\newcommand{\liaAxeMarge}{0.25} % butée -> extrémité de l'arbre (point A)
+% demi-longueur de l'arbre, calculée (suit le cylindre et l'écart des butées) : \liaCalcAxe au début de chaque vue
+\newcommand{\liaCalcAxe}{\pgfmathsetmacro{\liaAxe}{\liaL/2+\liaJeu+\liaAxeMarge}}
+\liaCalcAxe
+\newcommand{\liaTige}{0.42}    % tige de la pièce 2 : longueur hors du cylindre
+\newcommand{\liaSupport}{0.62} % support du bâti, sous A
+\newcommand{\liaFleche}{0.40}  % vecteur de l'axe (mode directions), au-delà de l'arbre
+\newcommand{\liaBaseL}{0.36}   % longueur des vecteurs d'une base (mode complete)
+\newcommand{\liaGap}{0.55}     % espace entre deux vues
+\newcommand{\liaSoud}{0.13}    % rayon du secteur « soudure » au pied de la tige
+% ---------- styles ----------
+\tikzset{
+  lia1/.style={liaUn,line width=0.95pt,line cap=round,line join=round},
+  lia2/.style={liaDeux,line width=0.95pt,line cap=round,line join=round},
+  liaVecteur/.style={liaVec,line width=0.8pt,-{Stealth[length=4.2pt,width=3pt]}},
+  liaBase/.style={liaBaseC,line width=0.5pt,-{Straight Barb[length=2.5pt,width=3.5pt]}},
+  liaTexte/.style={font=\fontsize{9}{10}\selectfont,inner sep=1pt},
+}
+% ---------- clés ----------
+\newif\ifliaButees\liaButeestrue\newif\ifliaPointCentre\newif\ifliaComplete\newif\ifliaSoudure\newif\ifliaButeeAuto\newif\ifliaPlanMiroir
+\pgfkeys{/lia/.is family, /lia,
+  mode/.is choice,
+  mode/directions/.code={\liaCompletefalse},
+  mode/complete/.code={\liaCompletetrue},
+  perspective/.is choice,
+  % perspectives ISOMÉTRIQUES (projection orthogonale, les trois axes ont la même longueur) : pas de cercle écrasé
+  perspective/descendante/.code={\def\liaXx{0.866}\def\liaXy{-0.5}\def\liaYx{0}\def\liaYy{1}\def\liaZx{-0.866}\def\liaZy{-0.5}},  % x bas-droite, z bas-gauche
+  perspective/montante/.code={\def\liaXx{0.866}\def\liaXy{0.5}\def\liaYx{0}\def\liaYy{1}\def\liaZx{0.866}\def\liaZy{-0.5}},       % x haut-droite, z bas-droite
+  % vue quelconque (projection orthogonale) : vue={azimut}{élévation} en degrés
+  %   azimut : rotation autour de y (0 : axe x dans le plan de la feuille ; 90 : axe x perpendiculaire à la feuille, vers l'arrière)
+  %   élévation : on regarde d'au-dessus (0 : y⃗ dans le plan de la feuille)
+  %   (descendante = vue={-45}{35.26} à l'échelle 1,22 près ; montante = vue={45}{35.26}, idem)
+  %   roulis (3e angle, facultatif) : rotation du dessin dans le plan de la feuille ; sans lui, y reste toujours vertical
+  %   vue={azimut}{élévation}  ou  vue roulis={azimut}{élévation}{roulis}
+  vue roulis/.code n args={3}{%
+     \pgfmathsetmacro{\liaXx}{cos(#3)*cos(#1)-sin(#3)*sin(#2)*sin(#1)}\pgfmathsetmacro{\liaXy}{sin(#3)*cos(#1)+cos(#3)*sin(#2)*sin(#1)}%
+     \pgfmathsetmacro{\liaYx}{-sin(#3)*cos(#2)}\pgfmathsetmacro{\liaYy}{cos(#3)*cos(#2)}%
+     \pgfmathsetmacro{\liaZx}{cos(#3)*sin(#1)+sin(#3)*sin(#2)*cos(#1)}\pgfmathsetmacro{\liaZy}{sin(#3)*sin(#1)-cos(#3)*sin(#2)*cos(#1)}},
+  vue/.style 2 args={/lia/vue roulis={#1}{#2}{0}},
+  couleurs/.is choice,
+  couleurs/cyan-orange/.code={\definecolor{liaUn}{RGB}{0,190,190}\definecolor{liaDeux}{RGB}{255,128,0}\definecolor{liaVec}{RGB}{70,70,255}\colorlet{liaBaseC}{black}},
+  couleurs/rouge-bleu/.code={\definecolor{liaUn}{RGB}{255,0,0}\definecolor{liaDeux}{RGB}{0,0,255}\colorlet{liaVec}{black}\colorlet{liaBaseC}{black}},
+  % tige : (0,1,-1) = 45° vers -z : en perspective (descendante ou montante), la tige part exactement du contour du cylindre,
+  %        et la soudure, dans le plan (x, tige), est vue de face
+  tige/.code args={#1,#2,#3}{\pgfmathsetmacro{\liaTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%   direction 3D (x,y,z) de la tige de 2, normalisée
+     \pgfmathsetmacro{\liaTx}{(#1)/\liaTn}\pgfmathsetmacro{\liaTy}{(#2)/\liaTn}\pgfmathsetmacro{\liaTz}{(#3)/\liaTn}},
+  % direction des butées (perspective) : auto = direction x × v (v : direction d'observation), c'est-à-dire le grand axe
+  %   du contour de la rondelle que représente la butée ; elle est toujours dans le plan de la feuille et perpendiculaire à l'axe
+  %   sur le dessin, donc la butée reste visible quel que soit l'angle de vue (ex. azimut 0, élévation 90).
+  %   Sinon : angle (°) fixe dans le plan (y,z), compté de y vers z (0 = suivant y).
+  %   Les vues planes normalisées (\PivotCote) dessinent toujours des butées perpendiculaires à l'axe.
+  butee/.code={\def\liaTmp{#1}\def\liaAuto{auto}\ifx\liaTmp\liaAuto\liaButeeAutotrue\def\liaButeeAngle{0}\else\liaButeeAutofalse\def\liaButeeAngle{#1}\fi},
+  soudure/.is if=liaSoudure,
+  butees/.is if=liaButees,
+  point centre/.is if=liaPointCentre,   % pivot glissant, vue de bout : point (pièce 1) au centre du cercle (false par défaut)   % false : pivot glissant (pas de butées ; en vue de bout, le support rejoint le centre du cercle)
+  % axe de la liaison : x (par défaut), y ou z. Le symbole est défini avec son axe suivant x local ; axe=y ou z
+  %   fait tourner l'objet (permutation circulaire x->y->z, trièdre direct conservé) ; l'étiquette de l'axe suit.
+  axe/.is choice, axe/x/.code={\def\liaAxeNom{x}}, axe/y/.code={\def\liaAxeNom{y}}, axe/z/.code={\def\liaAxeNom{z}},
+  plan rotation/.store in=\liaPlanRot,   % \PivotPlan : rotation du symbole dans la feuille (°)
+  plan miroir/.is if=liaPlanMiroir,      % \PivotPlan : symbole retourné (vu depuis l'autre côté)
+  plan rotation=0, plan miroir=false,             % secteur plein au pied de la tige de 2 (perspective seulement)
+  tableau directions/.style={/lia/mode=directions,/lia/perspective=descendante,/lia/couleurs=cyan-orange,/lia/tige={0,1,-1},/lia/butee=auto,/lia/soudure=false},
+  tableau bases/.style={/lia/mode=complete,/lia/perspective=montante,/lia/couleurs=rouge-bleu,/lia/tige={0,1,-1},/lia/butee=auto,/lia/soudure=false},
+}
+\pgfkeys{/lia/tableau directions}
+\newcommand{\liaReglages}[1]{\pgfkeys{/lia/.cd,#1}}
+\def\liaAxeNom{x}
+% \liaAppliqueAxe : enregistre les projections globales (\liaG..) puis met dans \liaXx.. celles du repère LOCAL de la liaison
+%   axe=y : x local = y, y local = z, z local = x ;  axe=z : x local = z, y local = x, z local = y
+\newcommand{\liaAppliqueAxe}{%
+  \edef\liaGXx{\liaXx}\edef\liaGXy{\liaXy}\edef\liaGYx{\liaYx}\edef\liaGYy{\liaYy}\edef\liaGZx{\liaZx}\edef\liaGZy{\liaZy}%
+  \def\liaTmp{y}\ifx\liaAxeNom\liaTmp
+    \edef\liaXx{\liaGYx}\edef\liaXy{\liaGYy}\edef\liaYx{\liaGZx}\edef\liaYy{\liaGZy}\edef\liaZx{\liaGXx}\edef\liaZy{\liaGXy}\fi
+  \def\liaTmp{z}\ifx\liaAxeNom\liaTmp
+    \edef\liaXx{\liaGZx}\edef\liaXy{\liaGZy}\edef\liaYx{\liaGXx}\edef\liaYy{\liaGXy}\edef\liaZx{\liaGYx}\edef\liaZy{\liaGYy}\fi}
+% ---------- projection perspective : \liaP{u}{v}{w} -> coordonnée 2D de u x + v y + w z ----------
+\newcommand{\liaP}[3]{({(#1)*\liaXx+(#2)*\liaYx+(#3)*\liaZx},{(#1)*\liaXy+(#2)*\liaYy+(#3)*\liaZy})}
+% \liaCercle{u}{angle début}{angle fin} : morceau du cercle de rayon \liaR, dans le plan (y,z) d'abscisse u, en perspective
+\newcommand{\liaCercle}[3]{plot[domain=#2:#3,samples=37,variable=\t] ({(#1)*\liaXx+\liaR*cos(\t)*\liaYx+\liaR*sin(\t)*\liaZx},{(#1)*\liaXy+\liaR*cos(\t)*\liaYy+\liaR*sin(\t)*\liaZy})}
+% silhouette du cylindre (pour le fond blanc) : écrite d'un seul tenant, car TikZ n'accepte pas une macro juste après « -- »
+\newcommand{\liaFondCylindre}{plot[domain=\liaThc-90:\liaThc+90,samples=37,variable=\t] ({\liaUc*\liaXx+\liaR*cos(\t)*\liaYx+\liaR*sin(\t)*\liaZx},{\liaUc*\liaXy+\liaR*cos(\t)*\liaYy+\liaR*sin(\t)*\liaZy})
+  -- plot[domain=\liaThc+90:\liaThc+270,samples=37,variable=\t] ({\liaU*\liaXx+\liaR*cos(\t)*\liaYx+\liaR*sin(\t)*\liaZx},{\liaU*\liaXy+\liaR*cos(\t)*\liaYy+\liaR*sin(\t)*\liaZy}) -- cycle}
+% grandeurs dérivées de la perspective (silhouette du cylindre, côté visible)
+\newcommand{\liaPrepare}{%
+  \pgfmathsetmacro{\liaVx}{\liaYx*\liaZy-\liaYy*\liaZx}% % v = (Y×Z, Z×X, X×Y), dirigé vers l'observateur
+  \pgfmathsetmacro{\liaVy}{\liaZx*\liaXy-\liaZy*\liaXx}%
+  \pgfmathsetmacro{\liaVz}{\liaXx*\liaYy-\liaXy*\liaYx}%
+  \pgfmathsetmacro{\liaSens}{ifthenelse(\liaVx>0,1,-1)}% % extrémité +x visible (1) ou -x visible (-1)
+  \pgfmathsetmacro{\liaThc}{atan2(\liaVz,\liaVy)}%       % direction (dans (y,z)) tournée vers l'observateur
+}
+% ---------- vue en perspective ----------
+% Éléments situés au-delà d'une face du cylindre, regroupés par côté (côté -1 : vers -x, côté de A ; côté +1 : vers +x).
+% Ordre du peintre : les éléments du côté caché sont tracés AVANT le cylindre, ceux du côté visible APRÈS.
+% (Un élément au-delà de la face visible est entièrement devant le cylindre ; au-delà de la face cachée, entièrement derrière.)
+\newcommand{\liaPerspCote}[1]{% #1 = -1 ou 1
+  \ifdim\liaAxeVu pt>0pt
+    \draw[lia1] \liaP{#1*\liaL/2}{0}{0} -- \liaP{#1*\liaAxe}{0}{0};                        % bout d'arbre hors du cylindre
+    \ifliaButees\draw[lia1] \liaP{#1*(\liaL/2+\liaJeu)}{-\liaBy}{-\liaBz} -- \liaP{#1*(\liaL/2+\liaJeu)}{\liaBy}{\liaBz};\fi   % butée
+    \ifliaComplete\else
+      \ifdim#1pt>0pt \draw[liaVecteur] \liaP{\liaAxe}{0}{0} -- \liaP{\liaAxe+\liaFleche}{0}{0};\fi   % vecteur x (côté +x)
+      \ifdim#1pt<0pt \fill[liaVec] \liaP{-\liaAxe}{0}{0} circle (1.3pt);\fi                         % point A (côté -x)
+    \fi
+  \fi}
+\newcommand{\PivotPersp}{%
+  \liaCalcAxe
+  \liaPrepare
+  \pgfmathsetmacro{\liaU}{\liaSens*\liaL/2}%           % centre de la face visible (u)
+  \pgfmathsetmacro{\liaUc}{-\liaU}%                     % face cachée
+  % longueur apparente de l'axe : 1 quand l'axe est dans le plan de la feuille (ou dans les isométries préréglées), 0 quand il lui est perpendiculaire
+  \pgfmathsetmacro{\liaFx}{min(1,sqrt((\liaXx)^2+(\liaXy)^2))}%
+  % butées : longueur 3D fixe \liaButee (c'est la projection qui les raccourcit) ; seules les vues planes normalisées
+  % (\PivotCote) les dessinent avec une longueur fixe sur le dessin. Axe vu de bout : elles ne sont pas tracées (cercle vide).
+  \ifliaButeeAuto   % direction x × v = (0, -Vz, Vy), normalisée
+    \pgfmathsetmacro{\liaBn}{max(1e-4,sqrt((\liaVy)^2+(\liaVz)^2))}%
+    \pgfmathsetmacro{\liaBy}{-\liaVz/\liaBn*\liaButee/2}\pgfmathsetmacro{\liaBz}{\liaVy/\liaBn*\liaButee/2}%
+  \else
+    \pgfmathsetmacro{\liaBy}{cos(\liaButeeAngle)*\liaButee/2}\pgfmathsetmacro{\liaBz}{sin(\liaButeeAngle)*\liaButee/2}%
+  \fi
+  \pgfmathsetmacro{\liaAxeVu}{ifthenelse(\liaFx>0.03,1,0)}%   % 0 : axe vu de bout -> ni butées, ni bout d'arbre, ni point A, ni vecteur
+  % faces vues par la tranche (axe parallèle à la feuille) : on retrouve la vue plane, où l'arbre est tracé à travers le boîtier
+  \pgfmathsetmacro{\liaTranche}{ifthenelse(abs(\liaVx)<0.03,1,0)}%
+  \pgfmathsetmacro{\liaTr}{sqrt((\liaTy)^2+(\liaTz)^2)}%     % la tige perce le cylindre en (x0, r ty/tr, r tz/tr) avec x0 = r tx/tr
+  \pgfmathsetmacro{\liaTvis}{(\liaVy*\liaTy+\liaVz*\liaTz)/\liaTr}% % > 0 : la tige part de la face visible du cylindre
+  % support du bâti, sous A : derrière le cylindre si A est du côté caché, ou si l'axe est vu de bout
+  % (dans ce dernier cas, comme dans le symbole normalisé, le trait s'arrête au bord du cercle et le cercle reste vide)
+  \pgfmathsetmacro{\liaSupportDerriere}{ifthenelse(\liaSens>0 || \liaAxeVu<0.5,1,0)}%
+  % pivot glissant vu de bout : le support rejoint le centre du cercle (symbole normalisé), il passe donc devant
+  \ifliaButees\else\ifdim\liaAxeVu pt<0.5pt\def\liaSupportDerriere{0}\fi\fi
+  \ifdim\liaSupportDerriere pt>0pt \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
+  % 1) derrière le cylindre : éléments du côté caché, tige si elle part de la face cachée
+  \liaPerspCote{-\liaSens}
+  \ifdim\liaTvis pt<-0.001pt \draw[lia2] \liaP{0}{0}{0} -- \liaP{\liaR*\liaTx/\liaTr+\liaTige*\liaTx}{\liaR*\liaTy/\liaTr+\liaTige*\liaTy}{\liaR*\liaTz/\liaTr+\liaTige*\liaTz};\fi
+  % 2) le cylindre : fond blanc (silhouette), demi-ellipse visible de la face cachée, génératrices, face visible complète
+  \path[fill=white] \liaFondCylindre;
+  \draw[lia2] \liaCercle{\liaUc}{\liaThc-90}{\liaThc+90};
+  \draw[lia2] \liaP{\liaUc}{\liaR*cos(\liaThc+90)}{\liaR*sin(\liaThc+90)} -- \liaP{\liaU}{\liaR*cos(\liaThc+90)}{\liaR*sin(\liaThc+90)};
+  \draw[lia2] \liaP{\liaUc}{\liaR*cos(\liaThc-90)}{\liaR*sin(\liaThc-90)} -- \liaP{\liaU}{\liaR*cos(\liaThc-90)}{\liaR*sin(\liaThc-90)};
+  \draw[lia2,fill=white] \liaCercle{\liaU}{0}{360};
+  \ifliaHelice\liaHeliceTrace\fi   % hélicoïdale : parties visibles de l'hélice, sur la surface du cylindre
+  \ifdim\liaTranche pt>0pt \draw[lia1] \liaP{-\liaL/2}{0}{0} -- \liaP{\liaL/2}{0}{0};\fi
+  % 3) devant le cylindre : support (si A est du côté visible), éléments du côté visible, tige si elle part de la face visible, soudure
+  \ifdim\liaSupportDerriere pt>0pt\else \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
+  \liaPerspCote{\liaSens}
+  \ifdim\liaTvis pt<-0.001pt\else \draw[lia2] \liaP{\liaR*\liaTx/\liaTr}{\liaR*\liaTy/\liaTr}{\liaR*\liaTz/\liaTr} -- \liaP{\liaR*\liaTx/\liaTr+\liaTige*\liaTx}{\liaR*\liaTy/\liaTr+\liaTige*\liaTy}{\liaR*\liaTz/\liaTr+\liaTige*\liaTz};\fi
+  \ifdim\liaTranche pt>0pt\relax\liaSoudurefalse\fi   % axe parallèle à la feuille : dessin plan, pas de soudure (comme le symbole normalisé)
+  \ifliaSoudure\ifdim\liaTvis pt<-0.001pt\else   % secteur plein (quart de disque) entre la tige et la génératrice, côté -x
+    \fill[liaDeux] plot[domain=0:90,samples=19,variable=\t]
+      ({(\liaR*\liaTx/\liaTr-\liaSoud*cos(\t)+\liaSoud*sin(\t)*\liaTx)*\liaXx+(\liaR*\liaTy/\liaTr+\liaSoud*sin(\t)*\liaTy)*\liaYx+(\liaR*\liaTz/\liaTr+\liaSoud*sin(\t)*\liaTz)*\liaZx},
+       {(\liaR*\liaTx/\liaTr-\liaSoud*cos(\t)+\liaSoud*sin(\t)*\liaTx)*\liaXy+(\liaR*\liaTy/\liaTr+\liaSoud*sin(\t)*\liaTy)*\liaYy+(\liaR*\liaTz/\liaTr+\liaSoud*sin(\t)*\liaTz)*\liaZy})
+      -- \liaP{\liaR*\liaTx/\liaTr}{\liaR*\liaTy/\liaTr}{\liaR*\liaTz/\liaTr} -- cycle;\fi\fi
+  % 4) textes (toujours au premier plan)
+  \ifliaComplete\liaBasePersp{{\liaAxe*abs(\liaXx)+0.5},0.3}\fi
+  \ifliaComplete\else\ifdim\liaAxeVu pt>0pt
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor=south east] at \liaP{-\liaAxe}{0.08}{0} {A};
+    \node[liaTexte,text=liaVec,anchor=south west] at \liaP{\liaAxe+\liaFleche}{0.05}{0} {$\vv{\liaAxeNom}$};
+  \fi\fi}
+% base 3D (mode complete) : \liaBasePersp{origine}
+%   (base GLOBALE x, y, z : vecteurs \liaG.. enregistrés par \liaAppliqueAxe ; à défaut, ceux de la vue)
+\newcommand{\liaBasePersp}[1]{{%
+  \ifdefined\liaGXx\else\liaAppliqueAxe\fi
+  \pgfmathsetmacro{\liaAncX}{atan2(\liaGXy,\liaGXx)+180}\pgfmathsetmacro{\liaAncZ}{atan2(\liaGZy,\liaGZx)+180}%
+  \draw[liaBase] (#1) -- ++({\liaBaseL*\liaGXx},{\liaBaseL*\liaGXy}) node[liaTexte,anchor=\liaAncX] {$\vv{x}$};
+  \pgfmathsetmacro{\liaAncY}{atan2(\liaGYy,\liaGYx)+180}%
+  \draw[liaBase] (#1) -- ++({\liaBaseL*\liaGYx},{\liaBaseL*\liaGYy}) node[liaTexte,anchor=\liaAncY] {$\vv{y}$};
+  \draw[liaBase] (#1) -- ++({\liaBaseL*\liaGZx},{\liaBaseL*\liaGZy}) node[liaTexte,anchor=\liaAncZ] {$\vv{z}$};}}
+% base plane : \liaBasePlane{origine}{axe horizontal}{axe vertical}
+\newcommand{\liaBasePlane}[3]{%
+  \draw[liaBase] (#1) -- ++(\liaBaseL,0) node[liaTexte,anchor=west] {$\vv{#2}$};
+  \draw[liaBase] (#1) -- ++(0,\liaBaseL) node[liaTexte,anchor=south] {$\vv{#3}$};}
+% ---------- vue de côté (x vers la droite, y vers le haut) ----------
+\newcommand{\PivotCote}{%
+  \liaCalcAxe
+  \draw[lia1] (-\liaAxe,-\liaSupport) -- (-\liaAxe,0);
+  \pgfmathsetmacro{\liaTr}{sqrt((\liaTy)^2+(\liaTz)^2)}%
+  % tige : projection EXACTE de son extrémité 3D  r.t/tr + tige.t  (même calcul qu'en perspective) ; partie intérieure masquée par le boîtier
+  \draw[lia2] (0,0) -- ({\liaR*\liaTx/\liaTr+\liaTige*\liaTx},{\liaR*\liaTy/\liaTr+\liaTige*\liaTy});
+  \draw[lia2,fill=white] (-\liaL/2,-\liaR) rectangle (\liaL/2,\liaR);
+  \ifliaHelice   % hélicoïdale : l'arbre s'arrête aux faces du boîtier ; à l'intérieur, le filet (onde ou diagonale)
+    \draw[lia1] (-\liaAxe,0) -- (-\liaL/2,0) (\liaL/2,0) -- (\liaAxe,0);
+    \ifliaFiletUnique\draw[liaFilet] (-\liaL/2,\liaR) -- (\liaL/2,-\liaR);
+    \else\draw[liaFilet] plot[domain=-\liaL/2:\liaL/2,samples=81,variable=\t] (\t,{\helAmp*\liaR*sin(360*\helTours*(\t+\liaL/2)/\liaL)});\fi
+  \else\draw[lia1] (-\liaAxe,0) -- (\liaAxe,0);\fi
+  \ifliaButees\foreach \s in {-1,1} \draw[lia1] ({\s*(\liaL/2+\liaJeu)},{-cos(\liaButeeAngle)*\liaButee/2}) -- ++(0,{cos(\liaButeeAngle)*\liaButee});\fi
+  \ifliaComplete\else
+    \draw[liaVecteur] (\liaAxe,0) -- ++(\liaFleche,0) node[liaTexte,text=liaVec,anchor=south east,yshift=2pt] {$\vv{\liaAxeNom}$};
+    \fill[liaVec] (-\liaAxe,0) circle (1.3pt);
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor=south east] at (-\liaAxe,0.1) {A};
+  \fi}
+% ---------- vue de bout (z vers la droite, y vers le haut ; on regarde suivant +x) ----------
+\newcommand{\PivotBout}{%
+  \liaCalcAxe
+  \draw[lia1] (0,0) -- (0,-\liaSupport);                                    % support du bâti (A se projette au centre)
+  \pgfmathsetmacro{\liaTr}{sqrt((\liaTy)^2+(\liaTz)^2)}%
+  \draw[lia2] (0,0) -- ({\liaR*\liaTz/\liaTr+\liaTige*\liaTz},{\liaR*\liaTy/\liaTr+\liaTige*\liaTy});   % tige : projection exacte (tz,ty)
+  \draw[lia2,fill=white] (0,0) circle (\liaR);
+  \ifliaHelice   % hélicoïdale : arc intérieur (filet de l'arbre) et support qui le rejoint
+    \draw[lia1] (0,-\helRho) -- (0,-\liaSupport);
+    \draw[lia1] (270:\helRho) arc[start angle=270,end angle=570,radius=\helRho];
+  \else\ifliaButees\else\draw[lia1] (0,0) -- (0,-\liaSupport);\ifliaPointCentre\fill[liaUn] (0,0) circle (1.6pt);\fi\fi\fi}   % pivot glissant : le support rejoint le centre du cercle
+% ---------- FONCTION 2D : symbole plan normalisé ----------
+% \PivotPlan[clés]{cote|bout} : vue de côté (x vers la droite, y vers le haut) ou vue de bout (z vers la droite, y vers le haut),
+%   tournée de « plan rotation » et retournée si « plan miroir » (côté : y inversé ; bout : z inversé). Les textes restent droits.
+\newcommand{\PivotPlan}[2][]{{\liaReglages{#1}\liaCalcAxe
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote
+    \begin{scope}[rotate=\liaPlanRot,yscale=\ifliaPlanMiroir -1\else 1\fi]\PivotCote\end{scope}
+  \else
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\PivotBout\end{scope}
+  \fi}}
+% ---------- FONCTION 3D : symbole sous une orientation quelconque, avec détection des deux cas plans ----------
+% \PivotEspace[clés] : projection exacte (\PivotPersp), sauf
+%   - axe parallèle à la feuille (faces du cylindre vues par la tranche) : \PivotPlan{cote}, tourné suivant l'axe projeté
+%     et retourné si y se projette de l'autre côté de l'axe ;
+%   - axe perpendiculaire à la feuille : \PivotPlan{bout}, tourné pour que y garde sa direction, retourné si z s'inverse.
+\newcommand{\liaTolPlan}{0.03}   % tolérance de détection (composante de l'axe vers l'observateur / longueur apparente de l'axe)
+\newcommand{\PivotEspace}[1][]{{\liaReglages{#1}\liaCalcAxe\liaAppliqueAxe\liaPrepare
+  \pgfmathsetmacro{\liaLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%     % longueur apparente de l'axe
+  \pgfmathsetmacro{\liaAVx}{abs(\liaVx)}%                    % composante de l'axe vers l'observateur
+  \ifdim\liaLx pt<\liaTolPlan pt\relax
+    % axe perpendiculaire à la feuille : vue de bout ; y garde sa direction, z s'inverse éventuellement
+    \pgfmathsetmacro{\liaRotCalc}{atan2(\liaYy,\liaYx)-90}%
+    \pgfmathsetmacro{\liaSigneCalc}{\liaZx*\liaYy-\liaZy*\liaYx}%
+    \ifdim\liaSigneCalc pt<0pt\relax\liaPlanMiroirtrue\else\liaPlanMiroirfalse\fi
+    \edef\liaPlanRot{\liaRotCalc}\PivotPlan{bout}%
+  \else\ifdim\liaAVx pt<\liaTolPlan pt\relax
+    % axe parallèle à la feuille : vue de côté ; x suit l'axe projeté, y s'inverse éventuellement
+    \pgfmathsetmacro{\liaRotCalc}{atan2(\liaXy,\liaXx)}%
+    \pgfmathsetmacro{\liaSigneCalc}{\liaXx*\liaYy-\liaXy*\liaYx}%
+    \ifdim\liaSigneCalc pt<-0.001pt\relax\liaPlanMiroirtrue\else\liaPlanMiroirfalse\fi
+    \edef\liaPlanRot{\liaRotCalc}\PivotPlan{cote}%
+  \else
+    \PivotPersp
+  \fi\fi}}
+% ---------- les trois vues alignées (baseline centrée : prêt pour tabularray) ----------
+%   \SchemaPivot[clés]  ; origines : perspective en (0,0), côté et bout décalés vers la droite
+\newcommand{\SchemaPivot}[1][]{{\liaReglages{#1}\liaCalcAxe%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \PivotEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\liaAxe,0)$)},local bounding box=liaV2]
+      \PivotCote \ifliaComplete\liaBasePlane{{\liaL/2+\liaJeu+0.2},-0.85}{x}{y}\fi\end{scope}   % base de la vue de côté : à droite de la butée
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\liaR,0)$)}]
+      \PivotBout \ifliaComplete\liaBasePlane{0.30,-0.85}{z}{y}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% ---------- PIVOT GLISSANT d'axe (A, x) : le pivot sans ses butées ----------
+%   vue de côté : l'arbre traverse le boîtier, sans butées ; vue de bout : le support rejoint le centre du cercle.
+%   Mêmes clés que le pivot (couleurs, mode, vue, vue roulis, perspective, axe, tige, soudure, préréglages),
+%   plus point centre (false par défaut) : point au centre du cercle en vue de bout.
+\newcommand{\PivotGlissantPlan}[2][]{\PivotPlan[butees=false,#1]{#2}}
+\newcommand{\PivotGlissantEspace}[1][]{\PivotEspace[butees=false,#1]}
+\newcommand{\SchemaPivotGlissant}[1][]{\SchemaPivot[butees=false,#1]}
+
+% ---------- HÉLICOÏDALE d'axe (A, x) : le pivot sans butées, avec un filet ----------
+%   deux représentations du filet (clé filet) :
+%     filet=spires (par défaut) : perspective : hélice à pas à droite de \helTours tours sur la longueur du cylindre,
+%                                 seules ses parties visibles sont tracées ; vue de côté (2D) : onde de \helTours périodes ;
+%     filet=unique              : un seul filet, une demi-spire qui traverse toute la face visible du cylindre (elle montre
+%                                 le sens de l'hélice ; sa phase suit la vue) ; vue de côté (2D) : la diagonale ;
+%   vue de côté (2D) : l'arbre s'arrête aux faces du boîtier ; vue de bout (2D) : arc intérieur (pièce 1) rejoint par le support.
+%  Fonctions : \HelicoidaleEspace[clés], \HelicoidalePlan[clés]{cote|bout}, \SchemaHelicoidale[clés]
+%  Clés : filet=spires|unique ; tours=<nombre> (2.5 par défaut : plus grand = spires plus resserrées) ;
+%         couleur filet=1 (par défaut, couleur de l'arbre qui traverse) ou 2 (couleur du cylindre) ; plus celles du pivot.
+\newcommand{\helAmp}{0.6}    % amplitude de l'onde (vue de côté), en fraction du rayon
+\newcommand{\helRhoF}{0.5}   % rayon de l'arc intérieur (vue de bout), en fraction du rayon
+\newcommand{\helRho}{\helRhoF*\liaR}
+\newcommand{\helTheta}{90}   % angle de départ de l'hélice (côté -x)
+\newif\ifliaHelice\newif\ifliaFiletUnique
+\pgfkeys{/lia/helice/.is if=liaHelice,
+  /lia/tours/.store in=\helTours,
+  /lia/couleur filet/.is choice,
+  /lia/couleur filet/1/.code={\tikzset{liaFilet/.style={lia1}}},
+  /lia/couleur filet/2/.code={\tikzset{liaFilet/.style={lia2}}},
+  /lia/filet/.is choice, /lia/filet/spires/.code={\liaFiletUniquefalse}, /lia/filet/unique/.code={\liaFiletUniquetrue},
+  /lia/tours=2.5, /lia/couleur filet=1}
+% parties visibles de l'hélice (rayon \liaR, x de -L/2 à L/2) : normale (0, cos t, sin t), visible pour t dans (thc-90, thc+90) + 360 k
+\newcommand{\liaHeliceTrace}{%
+  \ifliaFiletUnique   % demi-spire à droite, de la génératrice de contour (thc-90, côté -x) à l'autre (thc+90, côté +x)
+    \draw[liaFilet] plot[domain=-\liaL/2:\liaL/2,samples=41,variable=\t]
+      ({\t*\liaXx+\liaR*cos(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaYx+\liaR*sin(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaZx},
+       {\t*\liaXy+\liaR*cos(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaYy+\liaR*sin(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaZy});
+  \else\liaHeliceSpires\fi}
+\newcommand{\liaHeliceSpires}{%
+  \pgfmathsetmacro{\helK}{ceil(\helTours)+1}%
+  \foreach \k in {-1,...,\helK}{%
+    \pgfmathsetmacro{\helXa}{max(-\liaL/2,-\liaL/2+(\liaThc-90+360*\k-\helTheta)*\liaL/(360*\helTours))}%
+    \pgfmathsetmacro{\helXb}{min(\liaL/2,-\liaL/2+(\liaThc+90+360*\k-\helTheta)*\liaL/(360*\helTours))}%
+    \pgfmathsetmacro{\helOk}{ifthenelse(\helXb-\helXa>0.005,1,0)}%
+    \ifdim\helOk pt>0pt\relax
+      \draw[liaFilet] plot[domain=\helXa:\helXb,samples=31,variable=\t]
+        ({\t*\liaXx+\liaR*cos(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaYx+\liaR*sin(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaZx},
+         {\t*\liaXy+\liaR*cos(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaYy+\liaR*sin(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaZy});
+    \fi}}
+\newcommand{\HelicoidaleEspace}[1][]{\PivotEspace[butees=false,helice,#1]}
+\newcommand{\HelicoidalePlan}[2][]{\PivotPlan[butees=false,helice,#1]{#2}}
+\newcommand{\SchemaHelicoidale}[1][]{\SchemaPivot[butees=false,helice,#1]}
+
+% =====================================================================
+%  GLISSIÈRE de direction (A, x) : même principe que le pivot (un objet 3D, projections cohérentes)
+%    pièce 2 : boîtier parallélépipédique (longueur \liaL, section 2\gliHy x 2\gliHz) + tige
+%    pièce 1 : arbre prismatique (support sous A, entre et sort par les faces d'extrémité ; il ne traverse pas
+%              le boîtier, même en vue de côté) ; sa section est représentée par les diagonales des faces d'extrémité.
+%  Fonctions :  \GlissierePlan[clés]{cote|bout}   symbole plan normalisé (clés plan rotation, plan miroir)
+%               \GlissiereEspace[clés]            3D, avec détection des deux cas plans (comme \PivotEspace)
+%               \SchemaGlissiere[clés]            les trois vues côte à côte (tableau des liaisons)
+%  Mêmes clés que le pivot (couleurs, mode, vue, vue roulis, perspective, axe, soudure, préréglages) ;
+%  la tige de la glissière a sa propre clé : tige glissiere={tx,ty,tz} (par défaut suivant y : sur la face du dessus).
+% =====================================================================
+\newcommand{\gliHy}{0.205}     % demi-hauteur du boîtier (suivant y) : même hauteur que le boîtier du pivot
+\newcommand{\gliHz}{0.205}     % demi-profondeur du boîtier (suivant z) : section carrée
+\newcommand{\gliMarge}{0.40}   % face d'extrémité du boîtier -> extrémité de l'arbre (point A)
+\newcommand{\gliCroix}{0.8}    % croix (section de l'arbre) : ses branches s'arrêtent à cette fraction de la distance aux coins
+\newcommand{\gliCalcAxe}{\pgfmathsetmacro{\liaAxe}{\liaL/2+\gliMarge}}
+\pgfkeys{/lia/tige glissiere/.code args={#1,#2,#3}{\pgfmathsetmacro{\gliTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+  \pgfmathsetmacro{\gliTx}{(#1)/\gliTn}\pgfmathsetmacro{\gliTy}{(#2)/\gliTn}\pgfmathsetmacro{\gliTz}{(#3)/\gliTn}}}
+\pgfkeys{/lia/tige glissiere={0,1,0}}
+% point de sortie de la tige sur le boîtier (rayon issu du centre) : s = min(hy/|ty|, hz/|tz|)
+\newcommand{\gliPied}{%
+  \pgfmathsetmacro{\gliS}{min(\gliHy/max(abs(\gliTy),1e-4),\gliHz/max(abs(\gliTz),1e-4))}%   % (max(...) évite la division par 0)
+  \pgfmathsetmacro{\gliPx}{\gliS*\gliTx}\pgfmathsetmacro{\gliPy}{\gliS*\gliTy}\pgfmathsetmacro{\gliPz}{\gliS*\gliTz}%
+  \pgfmathsetmacro{\gliEx}{\gliPx+\liaTige*\gliTx}\pgfmathsetmacro{\gliEy}{\gliPy+\liaTige*\gliTy}\pgfmathsetmacro{\gliEz}{\gliPz+\liaTige*\gliTz}}
+% \gliFace{nx}{ny}{nz} : face du boîtier de normale (nx,ny,nz), tracée (fond blanc) seulement si elle est tournée vers l'observateur
+\newcommand{\gliFace}[3]{%
+  \pgfmathsetmacro{\gliVis}{(#1)*\liaVx+(#2)*\liaVy+(#3)*\liaVz}%
+  \ifdim\gliVis pt>0.001pt\relax
+    \ifdim#1pt=0pt\relax\else
+      \draw[lia2,fill=white] \liaP{#1*\liaL/2}{-\gliHy}{-\gliHz} -- \liaP{#1*\liaL/2}{\gliHy}{-\gliHz} -- \liaP{#1*\liaL/2}{\gliHy}{\gliHz} -- \liaP{#1*\liaL/2}{-\gliHy}{\gliHz} -- cycle;
+      % croix de la section de l'arbre (pièce 1) sur la face d'extrémité, coins dégagés
+      \draw[lia1] \liaP{#1*\liaL/2}{-\gliCroix*\gliHy}{-\gliCroix*\gliHz} -- \liaP{#1*\liaL/2}{\gliCroix*\gliHy}{\gliCroix*\gliHz};
+      \draw[lia1] \liaP{#1*\liaL/2}{\gliCroix*\gliHy}{-\gliCroix*\gliHz} -- \liaP{#1*\liaL/2}{-\gliCroix*\gliHy}{\gliCroix*\gliHz};
+    \fi
+    \ifdim#2pt=0pt\relax\else
+      \draw[lia2,fill=white] \liaP{-\liaL/2}{#2*\gliHy}{-\gliHz} -- \liaP{\liaL/2}{#2*\gliHy}{-\gliHz} -- \liaP{\liaL/2}{#2*\gliHy}{\gliHz} -- \liaP{-\liaL/2}{#2*\gliHy}{\gliHz} -- cycle;
+    \fi
+    \ifdim#3pt=0pt\relax\else
+      \draw[lia2,fill=white] \liaP{-\liaL/2}{-\gliHy}{#3*\gliHz} -- \liaP{\liaL/2}{-\gliHy}{#3*\gliHz} -- \liaP{\liaL/2}{\gliHy}{#3*\gliHz} -- \liaP{-\liaL/2}{\gliHy}{#3*\gliHz} -- cycle;
+    \fi
+  \fi}
+% éléments situés au-delà d'une face d'extrémité (côté -1 : A et support ; côté +1 : vecteur de l'axe)
+\newcommand{\gliPerspCote}[1]{%
+  \ifdim\liaAxeVu pt>0pt
+    \draw[lia1] \liaP{#1*\liaL/2}{0}{0} -- \liaP{#1*\liaAxe}{0}{0};
+    \ifliaComplete\else
+      \ifdim#1pt>0pt \draw[liaVecteur] \liaP{\liaAxe}{0}{0} -- \liaP{\liaAxe+\liaFleche}{0}{0};\fi
+      \ifdim#1pt<0pt \fill[liaVec] \liaP{-\liaAxe}{0}{0} circle (1.3pt);\fi
+    \fi
+  \fi}
+% ---------- perspective exacte (ordre du peintre) ----------
+\newcommand{\GlissierePersp}{%
+  \gliCalcAxe\liaPrepare\gliPied
+  \pgfmathsetmacro{\liaFx}{min(1,sqrt((\liaXx)^2+(\liaXy)^2))}%
+  \pgfmathsetmacro{\liaAxeVu}{ifthenelse(\liaFx>0.03,1,0)}%
+  % la tige part d'une face visible ? (face du dessus/dessous ou avant/arrière, selon la direction de la tige)
+  \pgfmathsetmacro{\gliTvis}{max(ifthenelse(abs(\gliPy)>\gliHy-1e-4,sign(\gliTy)*\liaVy,-1),ifthenelse(abs(\gliPz)>\gliHz-1e-4,sign(\gliTz)*\liaVz,-1))}%
+  \pgfmathsetmacro{\liaSupportDerriere}{ifthenelse(\liaSens>0 || \liaAxeVu<0.5,1,0)}%
+  % 1) derrière
+  \ifdim\liaSupportDerriere pt>0pt \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
+  \gliPerspCote{-\liaSens}
+  \ifdim\gliTvis pt<0.001pt \draw[lia2] \liaP{0}{0}{0} -- \liaP{\gliEx}{\gliEy}{\gliEz};\fi
+  % 2) le boîtier : ses faces visibles (un parallélépipède est convexe : elles ne se recouvrent pas)
+  \gliFace{1}{0}{0}\gliFace{-1}{0}{0}\gliFace{0}{1}{0}\gliFace{0}{-1}{0}\gliFace{0}{0}{1}\gliFace{0}{0}{-1}
+  % 3) devant
+  \ifdim\liaSupportDerriere pt>0pt\else \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
+  \gliPerspCote{\liaSens}
+  \ifdim\gliTvis pt<0.001pt\else
+    \draw[lia2] \liaP{\gliPx}{\gliPy}{\gliPz} -- \liaP{\gliEx}{\gliEy}{\gliEz};
+    \ifliaSoudure   % secteur plein dans le plan (x, tige), entre la tige et -x
+      \fill[liaDeux] plot[domain=0:90,samples=19,variable=\t]
+        ({(\gliPx-\liaSoud*cos(\t)+\liaSoud*sin(\t)*\gliTx)*\liaXx+(\gliPy+\liaSoud*sin(\t)*\gliTy)*\liaYx+(\gliPz+\liaSoud*sin(\t)*\gliTz)*\liaZx},
+         {(\gliPx-\liaSoud*cos(\t)+\liaSoud*sin(\t)*\gliTx)*\liaXy+(\gliPy+\liaSoud*sin(\t)*\gliTy)*\liaYy+(\gliPz+\liaSoud*sin(\t)*\gliTz)*\liaZy})
+        -- \liaP{\gliPx}{\gliPy}{\gliPz} -- cycle;\fi
+  \fi
+  % 4) textes
+  \ifliaComplete\liaBasePersp{{\liaAxe*abs(\liaXx)+0.5},0.3}\fi
+  \ifliaComplete\else\ifdim\liaAxeVu pt>0pt
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor=south east] at \liaP{-\liaAxe}{0.08}{0} {A};
+    \node[liaTexte,text=liaVec,anchor=south west] at \liaP{\liaAxe+\liaFleche}{0.05}{0} {$\vv{\liaAxeNom}$};
+  \fi\fi}
+% ---------- vues planes normalisées ----------
+\newcommand{\GlissiereCote}{%
+  \gliCalcAxe\gliPied
+  \draw[lia1] (-\liaAxe,-\liaSupport) -- (-\liaAxe,0) -- (-\liaL/2,0);          % support et arbre jusqu'au boîtier
+  \draw[lia1] (\liaL/2,0) -- (\liaAxe,0);                                         % l'arbre ressort du boîtier (il ne le traverse pas)
+  \draw[lia2] (0,0) -- (\gliEx,\gliEy);                                           % tige : projection exacte ; le pied est masqué par le boîtier
+  \draw[lia2,fill=white] (-\liaL/2,-\gliHy) rectangle (\liaL/2,\gliHy);
+  \ifliaComplete\else
+    \draw[liaVecteur] (\liaAxe,0) -- ++(\liaFleche,0) node[liaTexte,text=liaVec,anchor=south east,yshift=2pt] {$\vv{\liaAxeNom}$};
+    \fill[liaVec] (-\liaAxe,0) circle (1.3pt);
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor=south east] at (-\liaAxe,0.1) {A};
+  \fi}
+\newcommand{\GlissiereBout}{%
+  \gliCalcAxe\gliPied
+  \draw[lia2] (0,0) -- (\gliEz,\gliEy);                                           % tige : projection exacte (z, y)
+  \draw[lia2,fill=white] (-\gliHz,-\gliHy) rectangle (\gliHz,\gliHy);
+  \draw[lia1] (0,0) -- (0,-\liaSupport);   % support (pièce 1), tracé par-dessus le boîtier : il rejoint le centre de la croix
+  \draw[lia1] ({-\gliCroix*\gliHz},{-\gliCroix*\gliHy}) -- ({\gliCroix*\gliHz},{\gliCroix*\gliHy})
+              ({-\gliCroix*\gliHz},{\gliCroix*\gliHy}) -- ({\gliCroix*\gliHz},{-\gliCroix*\gliHy});   % section de l'arbre (croix, coins dégagés)
+}
+% ---------- FONCTION 2D ----------
+\newcommand{\GlissierePlan}[2][]{{\liaReglages{#1}%
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote
+    \begin{scope}[rotate=\liaPlanRot,yscale=\ifliaPlanMiroir -1\else 1\fi]\GlissiereCote\end{scope}
+  \else
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\GlissiereBout\end{scope}
+  \fi}}
+% ---------- FONCTION 3D (détection des cas plans, comme \PivotEspace) ----------
+\newcommand{\GlissiereEspace}[1][]{{\liaReglages{#1}\gliCalcAxe\liaAppliqueAxe\liaPrepare
+  \pgfmathsetmacro{\liaLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+  \pgfmathsetmacro{\liaAVx}{abs(\liaVx)}%
+  \ifdim\liaLx pt<\liaTolPlan pt\relax
+    \pgfmathsetmacro{\liaRotCalc}{atan2(\liaYy,\liaYx)-90}\pgfmathsetmacro{\liaSigneCalc}{\liaZx*\liaYy-\liaZy*\liaYx}%
+    \ifdim\liaSigneCalc pt<0pt\relax\liaPlanMiroirtrue\else\liaPlanMiroirfalse\fi
+    \edef\liaPlanRot{\liaRotCalc}\GlissierePlan{bout}%
+  \else\ifdim\liaAVx pt<\liaTolPlan pt\relax
+    \pgfmathsetmacro{\liaRotCalc}{atan2(\liaXy,\liaXx)}\pgfmathsetmacro{\liaSigneCalc}{\liaXx*\liaYy-\liaXy*\liaYx}%
+    \ifdim\liaSigneCalc pt<-0.001pt\relax\liaPlanMiroirtrue\else\liaPlanMiroirfalse\fi
+    \edef\liaPlanRot{\liaRotCalc}\GlissierePlan{cote}%
+  \else
+    \GlissierePersp
+  \fi\fi}}
+% ---------- les trois vues alignées (tableau des liaisons) ----------
+\newcommand{\SchemaGlissiere}[1][]{{\liaReglages{#1}\gliCalcAxe%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \GlissiereEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\liaAxe,0)$)},local bounding box=liaV2]
+      \GlissiereCote \ifliaComplete\liaBasePlane{{\liaL/2+0.2},-0.85}{x}{y}\fi\end{scope}
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\gliHz,0)$)}]
+      \GlissiereBout \ifliaComplete\liaBasePlane{0.35,-0.85}{z}{y}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  APPUI PLAN de normale (·, n) : même principe (un objet 3D, projections cohérentes)
+%    pièce 2 : plaque rectangulaire du dessus (côté +n) + tige ; pièce 1 : plaque du dessous (côté -n) + tige opposée.
+%    Repère LOCAL de la liaison : x local = normale, (y, z) locaux = plan de contact.
+%  Fonctions :  \PlanePlan[clés]{cote|bout}   symbole plan (cote : normale vers le haut, z local vers la droite ;
+%                                            bout : normale vers l'observateur, y local à droite, z local en haut)
+%               \PlaneEspace[clés]            3D, avec détection des deux cas plans
+%               \SchemaPlane[clés]            perspective + vue de côté (tableau des liaisons)
+%  Clés propres : normale=x|y|z (y par défaut) ; tige plane={tn,ty,tz} : direction de la tige de 2 dans le repère local
+%    (composante suivant la normale d'abord) ; la tige de 1 est opposée. (1,0,±1) : 45° ; (1,0,0) : tiges suivant la normale.
+%  Autres clés communes : couleurs, mode, vue, vue roulis, perspective, soudure, préréglages.
+% =====================================================================
+\newcommand{\plaA}{0.45}     % demi-largeur des plaques suivant z local (c'est aussi la demi-longueur des traits en vue de côté)
+\newcommand{\plaB}{0.36}     % demi-largeur des plaques suivant y local (rapport 0,8)
+\newcommand{\plaE}{0.10}     % écart entre les deux plaques (suivant la normale)
+\newcommand{\plaTige}{0.55}  % longueur des tiges (depuis le centre de la plaque)
+\newcommand{\plaMarge}{0.15} % plaques -> pied du vecteur normal
+\newcommand{\plaFleche}{0.55}% longueur du vecteur normal
+\pgfkeys{/lia/tige plane/.code args={#1,#2,#3}{\pgfmathsetmacro{\plaTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+  \pgfmathsetmacro{\plaTx}{(#1)/\plaTn}\pgfmathsetmacro{\plaTy}{(#2)/\plaTn}\pgfmathsetmacro{\plaTz}{(#3)/\plaTn}},
+  /lia/normale/.is choice, /lia/normale/x/.code={\def\plaNormNom{x}}, /lia/normale/y/.code={\def\plaNormNom{y}}, /lia/normale/z/.code={\def\plaNormNom{z}}}
+\pgfkeys{/lia/tige plane={1,0,-1},/lia/normale=y,
+  % préréglages : tige à 45° du côté où elle sort nettement de la plaque en perspective (descendante : vers -z local ; montante : vers +z local)
+  /lia/tableau directions/.append style={/lia/tige plane={1,0,-1}},
+  /lia/tableau bases/.append style={/lia/tige plane={1,0,1}}}
+% nom (global) de l'axe horizontal de la vue de côté = z local
+\newcommand{\plaNomZ}{\def\liaTmp{y}\ifx\plaNormNom\liaTmp x\else\def\liaTmp{z}\ifx\plaNormNom\liaTmp y\else z\fi\fi}
+% pied du vecteur normal : dans le plan de la plaque 1, au-delà du bord, du côté le plus à gauche sur le dessin
+\newcommand{\plaPiedVecteur}{%
+  \pgfmathsetmacro{\plaDn}{max(1e-4,sqrt((\liaYx)^2+(\liaZx)^2))}%
+  \pgfmathsetmacro{\plaDy}{-\liaYx/\plaDn}\pgfmathsetmacro{\plaDz}{-\liaZx/\plaDn}%
+  \ifdim\plaDn pt<0.001pt\relax\def\plaDy{0}\def\plaDz{-1}\fi
+  \pgfmathsetmacro{\plaDs}{min(\plaB/max(abs(\plaDy),1e-4),\plaA/max(abs(\plaDz),1e-4))+\plaMarge}%
+  \pgfmathsetmacro{\plaVy}{\plaDs*\plaDy}\pgfmathsetmacro{\plaVz}{\plaDs*\plaDz}}
+\newcommand{\plaVecteur}{%
+  \ifliaComplete\else
+    \draw[liaVecteur] \liaP{-\plaE/2}{\plaVy}{\plaVz} -- \liaP{-\plaE/2+\plaFleche}{\plaVy}{\plaVz}
+      node[liaTexte,text=liaVec,anchor={atan2(\liaXy,\liaXx)+180}] {$\vv{\plaNormNom}$};
+  \fi}
+% plaque i (s = 1 : pièce 2, dessus ; s = -1 : pièce 1, dessous), fond blanc
+\newcommand{\plaPlaque}[2]{\draw[#2,fill=white] \liaP{#1*\plaE/2}{-\plaB}{-\plaA} -- \liaP{#1*\plaE/2}{\plaB}{-\plaA} -- \liaP{#1*\plaE/2}{\plaB}{\plaA} -- \liaP{#1*\plaE/2}{-\plaB}{\plaA} -- cycle;}
+\newcommand{\plaTigeTrace}[2]{\draw[#2] \liaP{#1*\plaE/2}{0}{0} -- \liaP{#1*(\plaE/2+\plaTige*\plaTx)}{#1*\plaTige*\plaTy}{#1*\plaTige*\plaTz};}
+% soudure de 2 : secteur plein dans le plan (normale, tige), de la tige jusqu'à la plaque (côté opposé à la tige)
+\newcommand{\plaSoudure}{%
+  \pgfmathsetmacro{\plaTu}{sqrt((\plaTy)^2+(\plaTz)^2)}%
+  \ifdim\plaTu pt<0.001pt\relax\def\plaUy{0}\def\plaUz{1}\else\pgfmathsetmacro{\plaUy}{\plaTy/\plaTu}\pgfmathsetmacro{\plaUz}{\plaTz/\plaTu}\fi
+  \pgfmathsetmacro{\plaTh}{atan2(\plaTx,\plaTu)}%
+  \fill[liaDeux] plot[domain=\plaTh:180,samples=19,variable=\t]
+    ({(\plaE/2+\liaSoud*sin(\t))*\liaXx+\liaSoud*cos(\t)*\plaUy*\liaYx+\liaSoud*cos(\t)*\plaUz*\liaZx},
+     {(\plaE/2+\liaSoud*sin(\t))*\liaXy+\liaSoud*cos(\t)*\plaUy*\liaYy+\liaSoud*cos(\t)*\plaUz*\liaZy}) -- \liaP{\plaE/2}{0}{0} -- cycle;}
+% ---------- perspective exacte (ordre du peintre) ----------
+\newcommand{\PlanePersp}{%
+  \liaPrepare\plaPiedVecteur
+  \pgfmathsetmacro{\liaFx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+  \ifdim\liaVx pt<0pt\relax   % vue de dessous : plaque 1 devant
+    \plaTigeTrace{1}{lia2}\plaPlaque{1}{lia2}\plaPlaque{-1}{lia1}\plaTigeTrace{-1}{lia1}%
+  \else                       % vue de dessus : plaque 2 devant
+    \plaTigeTrace{-1}{lia1}\plaPlaque{-1}{lia1}\plaPlaque{1}{lia2}\plaTigeTrace{1}{lia2}%
+    \ifliaSoudure\plaSoudure\fi
+  \fi
+  \ifdim\liaFx pt>0.03pt\relax\plaVecteur\fi   % normale vue de bout : pas de vecteur
+  \ifliaComplete\liaBasePersp{{\plaA+0.75},0.35}\fi}
+% ---------- vue de côté, sous la projection courante (normale dans le plan de la feuille) ----------
+%   traits de longueur fixe 2\plaA perpendiculaires à la normale projetée ; tiges : projection exacte
+\newcommand{\PlaneCoteProj}{%
+  \plaPiedVecteur
+  \pgfmathsetmacro{\liaFx}{max(1e-4,sqrt((\liaXx)^2+(\liaXy)^2))}%
+  \pgfmathsetmacro{\plaNx}{\liaXx/\liaFx}\pgfmathsetmacro{\plaNy}{\liaXy/\liaFx}%   % normale projetée (unitaire)
+  \pgfmathsetmacro{\plaPx}{\plaNy}\pgfmathsetmacro{\plaPy}{-\plaNx}%               % direction des traits
+  \pgfmathsetmacro{\plaG}{ifthenelse(\plaPx<-1e-3,-1,1)}%                          % extrémité gauche : -g p
+  \plaTigeTrace{-1}{lia1}\plaTigeTrace{1}{lia2}%
+  \foreach \s/\c in {-1/lia1,1/lia2}
+    \draw[\c] ({\s*\plaE/2*\plaNx-\plaA*\plaPx},{\s*\plaE/2*\plaNy-\plaA*\plaPy}) -- ++({2*\plaA*\plaPx},{2*\plaA*\plaPy});
+  \ifliaComplete\else
+    \draw[liaVecteur] ({-\plaE/2*\plaNx-\plaG*(\plaA+\plaMarge)*\plaPx},{-\plaE/2*\plaNy-\plaG*(\plaA+\plaMarge)*\plaPy})
+      -- ++({\plaFleche*\plaNx},{\plaFleche*\plaNy}) node[liaTexte,text=liaVec,anchor={atan2(\plaNy,\plaNx)+180}] {$\vv{\plaNormNom}$};
+  \fi}
+% ---------- FONCTION 2D ----------
+\newcommand{\PlanePlan}[2][]{{\liaReglages{#1}%
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote   % normale vers le haut, z local vers la droite, y local vers l'observateur
+    \def\liaXx{0}\def\liaXy{1}\def\liaYx{0}\def\liaYy{0}\def\liaZx{1}\def\liaZy{0}%
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\PlaneCoteProj\end{scope}
+  \else                    % normale vers l'observateur, y local à droite, z local en haut
+    \def\liaXx{0}\def\liaXy{0}\def\liaYx{1}\def\liaYy{0}\def\liaZx{0}\def\liaZy{1}%
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\PlanePersp\end{scope}
+  \fi}}
+% ---------- FONCTION 3D ----------
+%   normale parallèle à la feuille : vue de côté (traits de longueur fixe) ; normale perpendiculaire : projection exacte
+%   (une seule plaque visible, la tige de la pièce de devant part de son centre)
+\newcommand{\PlaneEspace}[1][]{{\liaReglages{#1}\let\liaAxeNom\plaNormNom\liaAppliqueAxe\liaPrepare
+  \pgfmathsetmacro{\liaAVx}{abs(\liaVx)}%
+  \ifdim\liaAVx pt<\liaTolPlan pt\relax
+    \PlaneCoteProj\ifliaComplete\liaBasePersp{{\plaA+0.75},0.35}\fi
+  \else
+    \PlanePersp
+  \fi}}
+% ---------- perspective + vue de côté (tableau des liaisons) ----------
+\newcommand{\SchemaPlane}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \PlaneEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\plaA+\plaMarge,0)$)}]
+      \PlanePlan{cote}\ifliaComplete\liaBasePlane{{\plaA+0.3},-0.55}{\plaNomZ}{\plaNormNom}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÉRIQUE (rotule) de centre C
+%    pièce 2 : sphère de rayon \sphR + tige ; pièce 1 : calotte sphérique de rayon \sphRb + support.
+%    Une sphère se projette en cercle quelle que soit la vue : le symbole est le même en 2D et en 3D ;
+%    seules les tiges dépendent de la vue (projection exacte de leur direction 3D, issues du contour).
+%    L'ouverture de la calotte est centrée sur la tige de 2 projetée (demi-ouverture \sphOuv) ;
+%    tige de 2 dirigée vers l'observateur (projection trop courte) : ouverture vers le haut, tige non tracée.
+%  Fonctions :  \SphereEspace[clés]   symbole sous l'orientation réglée (vue, vue roulis, perspective)
+%               \SpherePlan[clés]     vue de côté (x vers la droite, y vers le haut) = \SphereEspace[vue={0}{0}]
+%               \SchemaSphere[clés]   perspective + vue de côté (tableau des liaisons)  (variante à doigt : voir plus bas)
+%  Clés propres : tige sphere={tx,ty,tz} (tige de 2, repère global) ; support sphere={tx,ty,tz} (support de 1).
+%  Autres clés : couleurs, mode, vue, vue roulis, perspective, soudure, préréglages.
+% =====================================================================
+\newcommand{\sphR}{0.22}      % rayon de la sphère (pièce 2)
+\newcommand{\sphRb}{0.30}     % rayon de la calotte (pièce 1)
+\newcommand{\sphOuv}{55}      % demi-ouverture de la calotte (°)
+\newcommand{\sphTige}{0.50}   % longueur de la tige de 2 (hors sphère)
+\newcommand{\sphSupport}{0.45}% longueur du support de 1 (hors calotte)
+\pgfkeys{/lia/tige sphere/.code args={#1,#2,#3}{\def\sphTa{#1}\def\sphTb{#2}\def\sphTc{#3}},
+  /lia/support sphere/.code args={#1,#2,#3}{\def\sphSa{#1}\def\sphSb{#2}\def\sphSc{#3}},
+  /lia/tige sphere={1,1,0}, /lia/support sphere={0,-1,0}}
+% \sphProj{a}{b}{c}{nom} : projection de la direction unitaire (a,b,c) -> \nomX, \nomY (écran), \nomN (longueur), \nomA (angle)
+\newcommand{\sphProj}[4]{%
+  \pgfmathsetmacro{\sphN}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+  \pgfmathsetmacro{\sphPx}{((#1)*\liaXx+(#2)*\liaYx+(#3)*\liaZx)/\sphN}\pgfmathsetmacro{\sphPy}{((#1)*\liaXy+(#2)*\liaYy+(#3)*\liaZy)/\sphN}%
+  \expandafter\let\csname #4X\endcsname\sphPx\expandafter\let\csname #4Y\endcsname\sphPy
+  \pgfmathsetmacro{\sphPn}{sqrt((\sphPx)^2+(\sphPy)^2)}\expandafter\let\csname #4N\endcsname\sphPn
+  \pgfmathsetmacro{\sphPa}{ifthenelse(\sphPn<0.03,90,atan2(\sphPy,\sphPx))}\expandafter\let\csname #4A\endcsname\sphPa}
+% \sphSoudure{cx}{cy}{rayon}{angle}{couleur} : soudure au pied d'une tige issue d'un cercle (sphère ou calotte) :
+%   arc de ±20° autour de la tige, raccordé par deux segments à un point de la tige situé à (cos 20° + sin 20°) × rayon du centre
+%   (les segments font ±45° avec la tige : même construction que dans le code d'origine « Attache sur sphère »)
+\newcommand{\sphSoudure}[5]{\fill[#5] ($(#1,#2)+({#4+20}:#3)$) arc[start angle=#4+20,end angle=#4-20,radius=#3]
+  -- ($(#1,#2)+(#4:{(cos(20)+sin(20))*#3})$) -- cycle;}
+\newcommand{\SphereEspace}[1][]{{\liaReglages{#1}\def\liaAxeNom{x}\liaAppliqueAxe
+  \sphProj{\sphTa}{\sphTb}{\sphTc}{sphT}\sphProj{\sphSa}{\sphSb}{\sphSc}{sphS}%
+  % support de 1, issu de la calotte
+  \ifdim\sphSN pt>0.03pt\relax\draw[lia1] ({\sphRb*cos(\sphSA)},{\sphRb*sin(\sphSA)}) -- ++({\sphSupport*\sphSX},{\sphSupport*\sphSY});
+    \ifliaSoudure\sphSoudure{0}{0}{\sphRb}{\sphSA}{liaUn}\fi\fi
+  % calotte : arc ouvert du côté de la tige de 2
+  \draw[lia1] ({\sphTA+\sphOuv}:\sphRb) arc[start angle=\sphTA+\sphOuv,end angle=\sphTA+360-\sphOuv,radius=\sphRb];
+  % sphère et tige de 2, issue du contour
+  \draw[lia2,fill=white] (0,0) circle (\sphR);
+  \ifdim\sphTN pt>0.03pt\relax
+    \draw[lia2] ({\sphR*cos(\sphTA)},{\sphR*sin(\sphTA)}) -- ++({\sphTige*\sphTX},{\sphTige*\sphTY});
+    \ifliaSoudure\sphSoudure{0}{0}{\sphR}{\sphTA}{liaDeux}\fi
+  \fi
+  % doigt (sphérique à doigt) : court segment de la pièce 2, issu de la sphère, qui traverse la calotte
+  \def\sphDA{999}\def\sphVA{999}%
+  \ifsphDoigt
+    \sphProj{\sphDa}{\sphDb}{\sphDc}{sphD}%
+    \ifdim\sphDN pt>0.03pt\relax
+      \draw[lia2] ({\sphR*cos(\sphDA)},{\sphR*sin(\sphDA)}) -- ++({\sphDoigtL*\sphDX},{\sphDoigtL*\sphDY});
+    \else\def\sphDA{999}\fi
+  \fi
+  \ifliaComplete\liaBasePersp{{\sphRb+0.55},0.25}\else
+    % vecteur de la direction de rotation bloquée (sphérique à doigt), issu de C
+    \ifsphDoigt
+      \sphProj{\sphBa}{\sphBb}{\sphBc}{sphV}%
+      \ifdim\sphVN pt>0.03pt\relax
+        \draw[liaVecteur] (0,0) -- ({\sphVecL*\sphVX},{\sphVecL*\sphVY}) node[liaTexte,text=liaVec,anchor={\sphVA+180}] {$\vv{\sphBloqNom}$};
+      \else\def\sphVA{999}\fi
+    \fi
+    \fill[liaVec] (0,0) circle (1.3pt);
+    % étiquette C : parmi 8 directions, celle qui est la plus loin des tiges, du doigt, de l'ouverture et du vecteur
+    \def\sphCbest{135}\def\sphCscore{-1}%
+    \foreach \c in {135,225,45,315,180,90,270,0}{%
+      \pgfmathsetmacro{\sc}{min(min(min(abs(mod(\c-\sphTA+540,360)-180),ifthenelse(\sphSN>0.03,abs(mod(\c-\sphSA+540,360)-180),180)),
+         ifthenelse(\sphDA<900,abs(mod(\c-\sphDA+540,360)-180),180)),ifthenelse(\sphVA<900,abs(mod(\c-\sphVA+540,360)-180),180))}%
+      \ifdim\sc pt>\sphCscore pt\relax\xdef\sphCbest{\c}\xdef\sphCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\sphCbest+180}] at (\sphCbest:{\sphRb+0.05}) {C};
+  \fi}}
+\newcommand{\SpherePlan}[1][]{\SphereEspace[#1,vue={0}{0}]}
+% ---------- SPHÉRIQUE À DOIGT de centre C ----------
+%   la sphérique, plus un doigt (pièce 2) qui traverse la calotte par une rainure : la rotation autour de la direction
+%   bloquée est supprimée. Le doigt doit être perpendiculaire à la direction bloquée (rainure dans le plan doigt, bloquée).
+%   En mode directions : vecteur de la direction bloquée, issu de C.
+%  Fonctions : \SphereDoigtEspace[clés], \SphereDoigtPlan[clés], \SchemaSphereDoigt[clés]
+%  Clés : doigt={tx,ty,tz} (direction du doigt, repère global ; (-1,0,0) par défaut), bloquee=x|y|z (y par défaut),
+%         plus celles de la sphérique.
+\newcommand{\sphDoigtL}{0.20}  % longueur du doigt hors de la sphère (la calotte est à \sphRb-\sphR = 0,08)
+\newcommand{\sphVecL}{0.62}    % longueur du vecteur de la direction bloquée
+\newif\ifsphDoigt
+\pgfkeys{/lia/a doigt/.is if=sphDoigt,
+  /lia/doigt/.code args={#1,#2,#3}{\def\sphDa{#1}\def\sphDb{#2}\def\sphDc{#3}},
+  /lia/bloquee/.is choice,
+  /lia/bloquee/x/.code={\def\sphBloqNom{x}\def\sphBa{1}\def\sphBb{0}\def\sphBc{0}},
+  /lia/bloquee/y/.code={\def\sphBloqNom{y}\def\sphBa{0}\def\sphBb{1}\def\sphBc{0}},
+  /lia/bloquee/z/.code={\def\sphBloqNom{z}\def\sphBa{0}\def\sphBb{0}\def\sphBc{1}},
+  /lia/doigt={-1,0,0}, /lia/bloquee=y}
+\newcommand{\SphereDoigtEspace}[1][]{\SphereEspace[a doigt,#1]}
+\newcommand{\SphereDoigtPlan}[1][]{\SphereEspace[a doigt,#1,vue={0}{0}]}
+\newcommand{\SchemaSphereDoigt}[1][]{\SchemaSphere[a doigt,#1]}
+\newcommand{\SchemaSphere}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SphereEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\sphRb+0.2,0)$)}]
+      \SpherePlan[mode=directions]\ifliaComplete\liaBasePlane{{\sphRb+0.45},-0.6}{x}{y}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  CYLINDRE-PLAN (linéaire rectiligne) de ligne (A, ligne) et de normale (normale)
+%    pièce 2 : prisme droit à section triangulaire (« coin »), de longueur 2\cpA, posé sur son arête (la ligne de contact) ;
+%              faces d'extrémité triangulaires perpendiculaires au plan ; tige issue du centre de la face du dessus.
+%    pièce 1 : plaque rectangulaire (plan de contact) + tige sous la plaque.
+%    Repère LOCAL : x local = ligne, y local = normale, z local = x local × y local.
+%    Projection exacte, sauf la vue de côté (ligne et normale dans le plan de la feuille) : le symbole normalisé y est
+%    un trapèze « biseauté » (ligne de contact 2\cpB plus courte que le dessus 2\cpA), purement 2D.
+%    Vue suivant la ligne -> triangle posé sur un trait (projection exacte, vue de bout du tableau).
+%  Fonctions : \CylindrePlanEspace[clés], \CylindrePlanPlan[clés]{cote|bout}, \SchemaCylindrePlan[clés]
+%  Clés propres : ligne=x|y|z (x par défaut), normale=x|y|z (y par défaut, différente de la ligne) ;
+%                 tige cylindre plan={tx,ty,tz} : tige de 2 dans le repère local ((0,1,0) par défaut : suivant la normale).
+% =====================================================================
+\newcommand{\cpA}{0.50}     % demi-longueur de la face du dessus du coin
+\newcommand{\cpB}{0.30}     % demi-longueur de la ligne de contact dans la vue de côté 2D (biseau)
+\newcommand{\cpH}{0.30}     % hauteur du coin
+\newcommand{\cpW}{0.17}     % demi-largeur de la face du dessus
+\newcommand{\cpP}{0.75}     % demi-longueur de la plaque (suivant la ligne)
+\newcommand{\cpQ}{0.40}     % demi-largeur de la plaque
+\newcommand{\cpTige}{0.45}  % tige de 2 (hors du coin) et tige de 1 (sous la plaque)
+\newcommand{\cpFleche}{0.40}% vecteurs (ligne et normale)
+\pgfkeys{/lia/ligne/.is choice, /lia/ligne/x/.code={\def\cpLigneNom{x}}, /lia/ligne/y/.code={\def\cpLigneNom{y}}, /lia/ligne/z/.code={\def\cpLigneNom{z}},
+  /lia/tige cylindre plan/.code args={#1,#2,#3}{\pgfmathsetmacro{\cpTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+    \pgfmathsetmacro{\cpTx}{(#1)/\cpTn}\pgfmathsetmacro{\cpTy}{(#2)/\cpTn}\pgfmathsetmacro{\cpTz}{(#3)/\cpTn}},
+  /lia/ligne=x, /lia/tige cylindre plan={0,1,0}}
+% repère local : x local = ligne, y local = normale (\plaNormNom), z local = x × y (= ± troisième axe)
+\newcommand{\cpGet}[3]{% #1 = nom d'axe, #2 #3 : macros recevant ses projections globales
+  \def\liaTmp{x}\ifx#1\liaTmp\let#2\liaGXx\let#3\liaGXy\fi
+  \def\liaTmp{y}\ifx#1\liaTmp\let#2\liaGYx\let#3\liaGYy\fi
+  \def\liaTmp{z}\ifx#1\liaTmp\let#2\liaGZx\let#3\liaGZy\fi}
+\newcommand{\cpRepere}{%
+  \def\liaAxeNom{x}\liaAppliqueAxe   % enregistre la base globale \liaG..
+  \cpGet\cpLigneNom\liaXx\liaXy \cpGet\plaNormNom\liaYx\liaYy
+  \edef\cpPaire{\cpLigneNom\plaNormNom}%
+  \def\cpTroisieme{x}\def\cpSigne{1}%
+  \def\liaTmp{xy}\ifx\cpPaire\liaTmp\def\cpTroisieme{z}\fi \def\liaTmp{yx}\ifx\cpPaire\liaTmp\def\cpTroisieme{z}\def\cpSigne{-1}\fi
+  \def\liaTmp{yz}\ifx\cpPaire\liaTmp\def\cpTroisieme{x}\fi \def\liaTmp{zy}\ifx\cpPaire\liaTmp\def\cpTroisieme{x}\def\cpSigne{-1}\fi
+  \def\liaTmp{zx}\ifx\cpPaire\liaTmp\def\cpTroisieme{y}\fi \def\liaTmp{xz}\ifx\cpPaire\liaTmp\def\cpTroisieme{y}\def\cpSigne{-1}\fi
+  \cpGet\cpTroisieme\cpZx\cpZy
+  \pgfmathsetmacro{\liaZx}{\cpSigne*\cpZx}\pgfmathsetmacro{\liaZy}{\cpSigne*\cpZy}}
+% face du coin tracée (fond blanc) si sa normale (#1) est tournée vers l'observateur ; #2 : contour
+\newcommand{\cpFace}[2]{\pgfmathsetmacro{\cpVis}{#1}\ifdim\cpVis pt>0.001pt\relax\draw[lia2,fill=white,line join=round] #2 -- cycle;\fi}
+\newcommand{\cpCoin}{%
+  \pgfmathsetmacro{\cpCote}{ifthenelse(abs(\liaVx)<\liaTolPlan && abs(\liaVy)<\liaTolPlan,1,0)}%
+  \ifdim\cpCote pt>0pt\relax   % vue de côté : symbole normalisé, trapèze biseauté (2D)
+    \draw[lia2,fill=white,line join=round] \liaP{-\cpB}{0}{0} -- \liaP{\cpB}{0}{0} -- \liaP{\cpA}{\cpH}{0} -- \liaP{-\cpA}{\cpH}{0} -- cycle;
+  \else                        % prisme droit : faces visibles (convexe)
+  \cpFace{\liaVy}{\liaP{-\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%      dessus
+  \cpFace{-\cpW*\liaVy-\cpH*\liaVz}{\liaP{-\cpA}{0}{0} -- \liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{-\cpA}{\cpH}{-\cpW}}% côté -z
+  \cpFace{-\cpW*\liaVy+\cpH*\liaVz}{\liaP{-\cpA}{0}{0} -- \liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%   côté +z
+  \cpFace{\liaVx}{\liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{\cpW}}%                                           bout +x
+  \cpFace{-\liaVx}{\liaP{-\cpA}{0}{0} -- \liaP{-\cpA}{\cpH}{-\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%                                        bout -x
+  \fi}
+\newcommand{\cpPlaque}{\draw[lia1,fill=white,line join=round] \liaP{-\cpP}{0}{-\cpQ} -- \liaP{\cpP}{0}{-\cpQ} -- \liaP{\cpP}{0}{\cpQ} -- \liaP{-\cpP}{0}{\cpQ} -- cycle;}
+\newcommand{\cpTigeUn}{\draw[lia1] \liaP{0}{0}{0} -- \liaP{0}{-\cpTige}{0};}
+\newcommand{\cpTigeDeux}{\draw[lia2] \liaP{0}{\cpH}{0} -- \liaP{\cpTige*\cpTx}{\cpH+\cpTige*\cpTy}{\cpTige*\cpTz};}
+\newcommand{\CylindrePlanProj}{%
+  \liaPrepare
+  \ifdim\liaVy pt<-0.001pt\relax   % vue de dessous : la plaque passe devant le coin
+    \cpTigeDeux\cpCoin\cpPlaque\cpTigeUn
+  \else
+    \cpTigeUn\cpPlaque\cpCoin\cpTigeDeux
+  \fi
+  \ifliaComplete\else
+    % ligne (A, ligne) : A au bord de la plaque, vecteur au-delà (si la ligne n'est pas vue de bout)
+    \pgfmathsetmacro{\cpLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+    \ifdim\cpLx pt>0.03pt\relax
+      \draw[liaVecteur] \liaP{\cpP}{0}{0} -- \liaP{\cpP+\cpFleche}{0}{0} node[liaTexte,text=liaVec,anchor={atan2(\liaXy,\liaXx)+180}] {$\vv{\cpLigneNom}$};
+      \fill[liaVec] \liaP{\cpP}{0}{0} circle (1.3pt);
+      \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={atan2(\liaXy,\liaXx)-90}] at \liaP{\cpP}{0}{0} {A};
+    \fi
+    % normale : au coin de la plaque le plus à gauche sur le dessin (si elle n'est pas vue de bout)
+    \pgfmathsetmacro{\cpNy}{sqrt((\liaYx)^2+(\liaYy)^2)}%
+    \ifdim\cpNy pt>0.03pt\relax
+      \pgfmathsetmacro{\cpSx}{ifthenelse(\liaXx>0.001,-1,1)}\pgfmathsetmacro{\cpSz}{ifthenelse(\liaZx>0.001,-1,1)}%
+      \ifdim\cpLx pt<0.03pt\relax\def\cpSx{0}\fi
+      \draw[liaVecteur] \liaP{\cpSx*\cpP}{0}{\cpSz*\cpQ} -- \liaP{\cpSx*\cpP}{\cpFleche+\cpH}{\cpSz*\cpQ}
+        node[liaTexte,text=liaVec,anchor={atan2(\liaYy,\liaYx)+180}] {$\vv{\plaNormNom}$};
+    \fi
+  \fi}
+\newcommand{\CylindrePlanEspace}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\cpRepere\CylindrePlanProj
+  \ifliaComplete\liaBasePersp{{\cpP+0.7},0.4}\fi}}
+% symboles plans : vue de côté (ligne vers la droite, normale vers le haut) et vue de bout (z local vers la droite, normale vers le haut)
+\newcommand{\CylindrePlanPlan}[2][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\cpRepere
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote\def\liaXx{1}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{0}\def\liaZy{0}%
+  \else\def\liaXx{0}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{1}\def\liaZy{0}\fi
+  \CylindrePlanProj
+  \ifliaComplete
+    \ifx\liaTmp\liaVueCote\liaBasePlane{{\cpP+0.25},-0.55}{\cpLigneNom}{\plaNormNom}\else\liaBasePlane{{\cpQ+0.25},-0.55}{\cpTroisieme}{\plaNormNom}\fi
+  \fi}}
+\newcommand{\SchemaCylindrePlan}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \CylindrePlanEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\cpP,0)$)},local bounding box=liaV2] \CylindrePlanPlan{cote}\end{scope}
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\cpQ,0)$)}] \CylindrePlanPlan{bout}\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÈRE-PLAN (ponctuelle) de normale (C, normale)
+%    pièce 2 : sphère de centre C et de rayon \spR, posée sur la plaque ; tige issue du contour (projection exacte).
+%    pièce 1 : plaque rectangulaire + tige sous la plaque.   Repère LOCAL : x local = normale (clé normale, y par défaut).
+%    Normale dans le plan de la feuille : vue de côté du tableau, la plaque devient un trait de longueur fixe 2\spA ;
+%    sinon projection exacte (la sphère reste un cercle).
+%  Fonctions : \SpherePlanEspace[clés], \SpherePlanPlan[clés]{cote} (normale vers le haut, z local vers la droite),
+%              \SchemaSpherePlan[clés]
+%  Clé propre : tige sphere plan={tn,ty,tz} (repère local, composante normale d'abord ; (1,0,1) par défaut : 45°). Clé soudure : sur la sphère.
+% =====================================================================
+\newcommand{\spR}{0.22}      % rayon de la sphère
+\newcommand{\spA}{0.55}      % demi-largeur de la plaque suivant z local (demi-longueur du trait en vue de côté)
+\newcommand{\spB}{0.45}      % demi-largeur de la plaque suivant y local
+\newcommand{\spTige}{0.45}   % tige de 2 (hors sphère)
+\newcommand{\spTigeUn}{0.60} % tige de 1 (sous la plaque : dépasse de la plaque en perspective)
+\newcommand{\spFleche}{0.75} % vecteur normal
+\pgfkeys{/lia/tige sphere plan/.code args={#1,#2,#3}{\def\spTa{#1}\def\spTb{#2}\def\spTc{#3}}, /lia/tige sphere plan={1,0,1}}
+\newcommand{\SpherePlanProj}{%
+  \liaPrepare
+  \pgfmathsetmacro{\spCote}{ifthenelse(abs(\liaVx)<\liaTolPlan,1,0)}%
+  % tige de 2 : direction projetée (\sphProj, repère local -> écran)
+  \sphProj{\spTa}{\spTb}{\spTc}{spT}%
+  \pgfmathsetmacro{\spCx}{\spR*\liaXx}\pgfmathsetmacro{\spCy}{\spR*\liaXy}%   % centre C projeté
+  \def\spPlaque{\ifdim\spCote pt>0pt\relax   % vue de côté : trait de longueur fixe, perpendiculaire à la normale projetée
+      \pgfmathsetmacro{\spFn}{max(1e-4,sqrt((\liaXx)^2+(\liaXy)^2))}%
+      \draw[lia1] ({-\spA*\liaXy/\spFn},{\spA*\liaXx/\spFn}) -- ({\spA*\liaXy/\spFn},{-\spA*\liaXx/\spFn});
+    \else\draw[lia1,fill=white,line join=round] \liaP{0}{-\spB}{-\spA} -- \liaP{0}{\spB}{-\spA} -- \liaP{0}{\spB}{\spA} -- \liaP{0}{-\spB}{\spA} -- cycle;\fi}%
+  \def\spTigeUnT{\draw[lia1] \liaP{0}{0}{0} -- \liaP{-\spTigeUn}{0}{0};}%
+  \def\spSphere{\draw[lia2,fill=white] (\spCx,\spCy) circle (\spR);
+    \ifdim\spTN pt>0.03pt\relax\draw[lia2] ({\spCx+\spR*cos(\spTA)},{\spCy+\spR*sin(\spTA)}) -- ++({\spTige*\spTX},{\spTige*\spTY});
+      \ifliaSoudure\ifdim\spCote pt>0pt\else\sphSoudure{\spCx}{\spCy}{\spR}{\spTA}{liaDeux}\fi\fi\fi}%   pas de soudure dans le symbole plan
+  \ifdim\liaVx pt<-0.001pt\relax \spSphere\spPlaque\spTigeUnT \else \spTigeUnT\spPlaque\spSphere \fi
+  \ifliaComplete\else
+    \fill[liaVec] (\spCx,\spCy) circle (1.3pt);
+    % vecteur normal : depuis le coin de la plaque le plus à gauche (vue de côté : extrémité gauche du trait)
+    \pgfmathsetmacro{\spNn}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+    \def\spNA{999}%
+    \ifdim\spNn pt>0.03pt\relax
+      \pgfmathsetmacro{\spNA}{atan2(\liaXy,\liaXx)}%
+      \ifdim\spCote pt>0pt\relax
+        \pgfmathsetmacro{\spG}{ifthenelse(\liaXy/\spNn<-1e-3,-1,1)}%   extrémité gauche du trait : -g (xy, -xx)
+        \pgfmathsetmacro{\spPx}{-\spG*\spA*\liaXy/\spNn}\pgfmathsetmacro{\spPy}{\spG*\spA*\liaXx/\spNn}%
+      \else
+        \pgfmathsetmacro{\spSy}{ifthenelse(\liaYx>0.001,-1,1)}\pgfmathsetmacro{\spSz}{ifthenelse(\liaZx>0.001,-1,1)}%
+        \pgfmathsetmacro{\spPx}{\spSy*\spB*\liaYx+\spSz*\spA*\liaZx}\pgfmathsetmacro{\spPy}{\spSy*\spB*\liaYy+\spSz*\spA*\liaZy}%
+      \fi
+      \draw[liaVecteur] (\spPx,\spPy) -- ++({\spFleche*\liaXx},{\spFleche*\liaXy}) node[liaTexte,text=liaVec,anchor={\spNA+180}] {$\vv{\plaNormNom}$};
+    \fi
+    % étiquette C : direction la plus éloignée de la tige et de la normale (vers le haut comme vers la plaque)
+    \def\spCbest{135}\def\spCscore{-1}%
+    \foreach \c in {135,45,180,0,225,315,90,270}{%
+      \pgfmathsetmacro{\sc}{min(min(abs(mod(\c-\spTA+540,360)-180),ifthenelse(\spNA<900,abs(mod(\c-\spNA+540,360)-180),180)),
+         ifthenelse(\spNA<900,abs(mod(\c-\spNA+360,360)-180),180))}%
+      \ifdim\sc pt>\spCscore pt\relax\xdef\spCbest{\c}\xdef\spCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\spCbest+180}] at ($(\spCx,\spCy)+(\spCbest:{\spR+0.05})$) {C};
+  \fi}
+\newcommand{\SpherePlanEspace}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\let\liaAxeNom\plaNormNom\liaAppliqueAxe\SpherePlanProj
+  \ifliaComplete\liaBasePersp{{\spA+0.75},0.45}\fi}}
+\newcommand{\SpherePlanPlan}[2][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \def\liaXx{0}\def\liaXy{1}\def\liaYx{0}\def\liaYy{0}\def\liaZx{1}\def\liaZy{0}\SpherePlanProj
+  \ifliaComplete\liaBasePlane{{\spA+0.25},-0.55}{\plaNomZ}{\plaNormNom}\fi}}
+\newcommand{\SchemaSpherePlan}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SpherePlanEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\spA,0)$)}] \SpherePlanPlan{cote}\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÈRE-CYLINDRE (linéaire annulaire) de centre C et de direction (C, axe)
+%    pièce 2 : sphère de centre C et de rayon \scR ; tige issue du contour (projection exacte).
+%    pièce 1 : gouttière = demi-cylindre d'axe (C, axe), de rayon \scRc, ouvert vers +y local ; tige sous la gouttière.
+%    Repère LOCAL : x local = axe (clé axe=x|y|z, permutation circulaire : la gouttière s'ouvre vers l'axe suivant).
+%    Perspective : projection exacte, ordre du peintre (paroi vue de l'intérieur, sphère, paroi vue de l'extérieur).
+%    Symboles plans (2D seulement) :
+%      vue de côté (axe et y local dans la feuille) : rectangle, la sphère est tracée entière par-dessus ;
+%      vue de bout (axe perpendiculaire à la feuille) : demi-cercle sous la sphère + trait d'appui (convention 2D).
+%  Fonctions : \SphereCylindreEspace[clés], \SphereCylindrePlan[clés]{cote|bout}, \SchemaSphereCylindre[clés]
+%  Clé propre : tige sphere cylindre={tx,ty,tz} (repère local ; (1,1,0) par défaut). Clé soudure : sur la sphère (3D).
+% =====================================================================
+\newcommand{\scR}{0.22}     % rayon de la sphère
+\newcommand{\scRc}{0.25}    % rayon de la gouttière
+\newcommand{\scL}{0.55}     % demi-longueur de la gouttière
+\newcommand{\scTige}{0.45}  % tige de 2 (hors sphère)
+\newcommand{\scSup}{0.45}   % tige de 1 (sous la gouttière)
+\newcommand{\scBase}{0.36}  % demi-longueur du trait d'appui (vue de bout 2D)
+\newcommand{\scFleche}{0.35}% vecteur de l'axe, au-delà de la gouttière
+\pgfkeys{/lia/tige sphere cylindre/.code args={#1,#2,#3}{\def\scTa{#1}\def\scTb{#2}\def\scTc{#3}}, /lia/tige sphere cylindre={1,1,0}}
+% morceau de gouttière (angles a -> b, en degrés, dans [180,360]) : contour projeté, fond blanc
+\newcommand{\scMorceau}[2]{%
+  \draw[lia1,fill=white,line join=round]
+    plot[domain=#1:#2,samples=25,variable=\t] ({-\scL*\liaXx+\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{-\scL*\liaXy+\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy})
+    -- plot[domain=#2:#1,samples=25,variable=\t] ({\scL*\liaXx+\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{\scL*\liaXy+\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy}) -- cycle;}
+\newcommand{\scSphereTige}[1]{% #1 = 1 : soudure autorisée
+  \draw[lia2,fill=white] (0,0) circle (\scR);
+  \ifdim\scTN pt>0.03pt\relax
+    \draw[lia2] ({\scR*cos(\scTA)},{\scR*sin(\scTA)}) -- ++({\scTige*\scTX},{\scTige*\scTY});
+    \ifliaSoudure\ifnum#1=1 \sphSoudure{0}{0}{\scR}{\scTA}{liaDeux}\fi\fi
+  \fi}
+\newcommand{\scTigeUn}{\draw[lia1] \liaP{0}{-\scRc}{0} -- \liaP{0}{-\scRc-\scSup}{0};}
+\newcommand{\SphereCylindreProj}{%
+  \liaPrepare
+  \sphProj{\scTa}{\scTb}{\scTc}{scT}%
+  \pgfmathsetmacro{\scLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+  \pgfmathsetmacro{\scMode}{ifthenelse(\scLx<\liaTolPlan,2,ifthenelse(abs(\liaVx)<\liaTolPlan && abs(\liaVy)<\liaTolPlan,1,0))}%   vue de côté : regard suivant z local
+  \ifnum\scMode=2      % vue de bout : symbole plan (demi-cercle, trait d'appui, tige)
+    \scTigeUn
+    \draw[lia1] \liaP{0}{-\scRc}{-\scBase} -- \liaP{0}{-\scRc}{\scBase};
+    \draw[lia1] plot[domain=180:360,samples=37,variable=\t] ({\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy});
+    \scSphereTige{0}%
+  \else\ifnum\scMode=1 % vue de côté : symbole plan (rectangle, sphère entière par-dessus)
+    \scTigeUn
+    \draw[lia1,fill=white] \liaP{-\scL}{0}{0} -- \liaP{\scL}{0}{0} -- \liaP{\scL}{-\scRc}{0} -- \liaP{-\scL}{-\scRc}{0} -- cycle;
+    \scSphereTige{0}%
+  \else                % perspective exacte
+    % paroi tournée vers l'observateur (vue de l'extérieur) : angles où (0, sin t, cos t)·V > 0, intervalle centré sur phi
+    \pgfmathsetmacro{\scPhi}{mod(atan2(\liaVy,\liaVz)-90+720,360)+90}%
+    \pgfmathsetmacro{\scLo}{max(180,\scPhi-90)}\pgfmathsetmacro{\scHi}{min(360,\scPhi+90)}%
+    \pgfmathsetmacro{\scAvant}{ifthenelse(\scHi-\scLo>0.5,1,0)}%
+    \ifdim\liaVy pt<0pt\else\scTigeUn\fi
+    % paroi vue de l'intérieur (derrière la sphère)
+    \ifdim\scAvant pt>0pt\relax
+      \pgfmathsetmacro{\scBa}{ifthenelse(\scLo>180.5,180,\scHi)}\pgfmathsetmacro{\scBb}{ifthenelse(\scLo>180.5,\scLo,360)}%
+      \pgfmathsetmacro{\scArr}{ifthenelse(\scBb-\scBa>0.5,1,0)}%
+      \ifdim\scArr pt>0pt\relax\scMorceau{\scBa}{\scBb}\fi
+    \else\scMorceau{180}{360}\fi
+    \scSphereTige{1}%
+    \ifdim\scAvant pt>0pt\relax\scMorceau{\scLo}{\scHi}\fi
+    \ifdim\liaVy pt<0pt\relax\scTigeUn\fi
+    % la tige de 2 reste au premier plan (elle sort de la gouttière)
+    \ifdim\scTN pt>0.03pt\relax\draw[lia2] ({\scR*cos(\scTA)},{\scR*sin(\scTA)}) -- ++({\scTige*\scTX},{\scTige*\scTY});\fi
+  \fi\fi
+  \ifliaComplete\else
+    \fill[liaVec] (0,0) circle (1.3pt);
+    \def\scXA{999}%
+    \ifdim\scLx pt>0.03pt\relax
+      \pgfmathsetmacro{\scXA}{atan2(\liaXy,\liaXx)}%
+      \draw[liaVecteur] (0,0) -- \liaP{\scL+\scFleche}{0}{0} node[liaTexte,text=liaVec,anchor={\scXA+180}] {$\vv{\liaAxeNom}$};
+    \fi
+    % étiquette C : loin de la tige de 2, de l'axe (des deux côtés) et de la tige de 1
+    \pgfmathsetmacro{\scDA}{atan2(-\liaYy,-\liaYx)}%
+    \def\scCbest{135}\def\scCscore{-1}%
+    \foreach \c in {135,45,225,315,180,0,90,270}{%
+      \pgfmathsetmacro{\sc}{min(min(abs(mod(\c-\scTA+540,360)-180),abs(mod(\c-\scDA+540,360)-180)),
+        ifthenelse(\scXA<900,min(abs(mod(\c-\scXA+540,360)-180),abs(mod(\c-\scXA+360,360)-180)),180))}%
+      \ifdim\sc pt>\scCscore pt\relax\xdef\scCbest{\c}\xdef\scCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\scCbest+180}] at (\scCbest:{\scRc+0.06}) {C};
+  \fi}
+\newcommand{\SphereCylindreEspace}[1][]{{\liaReglages{#1}\liaAppliqueAxe\SphereCylindreProj
+  \ifliaComplete\liaBasePersp{{\scL+0.75},0.4}\fi}}
+\newcommand{\SphereCylindrePlan}[2][]{{\liaReglages{#1}%
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote\def\liaXx{1}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{0}\def\liaZy{0}%
+  \else\def\liaXx{0}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{1}\def\liaZy{0}\fi
+  \SphereCylindreProj
+  \ifliaComplete\ifx\liaTmp\liaVueCote\liaBasePlane{{\scL+0.25},-0.6}{x}{y}\else\liaBasePlane{{\scBase+0.2},-0.6}{z}{y}\fi\fi}}
+\newcommand{\SchemaSphereCylindre}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SphereCylindreEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\scL,0)$)},local bounding box=liaV2] \SphereCylindrePlan{cote}\end{scope}
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\scBase,0)$)}] \SphereCylindrePlan{bout}\end{scope}
+  \end{tikzpicture}}}
+</script>
+<script>
+(() => {
+  // ---------- dimensions (cm), identiques à schema-cinematique-lib.tex ----------
+  const D = { L: 0.95, R: 0.205, jeu: 0.24, but: 0.41, marge: 0.25, tige: 0.42, sup: 0.62, fl: 0.40, soud: 0.13 };
+  D.axe = D.L / 2 + D.jeu + D.marge;
+  const PAL = {
+    "rouge-bleu":  { un: "#e00000", deux: "#0a2ee6", vec: "#1b2430" },
+    "cyan-orange": { un: "#00b4b4", deux: "#ff8000", vec: "#4646ff" }
+  };
+  const S = 170;                // pixels par cm sur la feuille principale
+  const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+  const state = { az: 45, el: 35.26, ro: 0, zoom: 1, axe: "x", pal: "rouge-bleu", tige: [0, 1, -1], soud: false, pc: false, dirs: true, triedre: true, snap: true };
+  const $ = id => document.getElementById(id);
+  const fmt = v => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+
+  // ---------- projection orthogonale : clé vue roulis={azimut}{élévation}{roulis} ----------
+  // azimut : rotation autour de y ; élévation : inclinaison de la vue ; roulis : rotation du dessin dans le plan de la feuille
+  const rot = (p, r) => { const c = Math.cos(rad(r)), s = Math.sin(rad(r)); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
+  function vue(a, e, r = 0) {
+    const A = rad(a), E = rad(e);
+    const X = rot([Math.cos(A), Math.sin(E) * Math.sin(A)], r), Y = rot([0, Math.cos(E)], r), Z = rot([Math.sin(A), -Math.sin(E) * Math.cos(A)], r);
+    return { Xx: X[0], Xy: X[1], Yx: Y[0], Yy: Y[1], Zx: Z[0], Zy: Z[1] };
+  }
+
+  // ---------- petites briques SVG ----------
+  const sw = 3.2;
+  function seg(p, q, col, w = sw) { return `<line x1="${p[0].toFixed(2)}" y1="${p[1].toFixed(2)}" x2="${q[0].toFixed(2)}" y2="${q[1].toFixed(2)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; }
+  function poly(pts, stroke, fill, w = sw, close = true) {
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(2) + " " + p[1].toFixed(2)).join(" ") + (close ? " Z" : "");
+    return `<path d="${d}" fill="${fill || "none"}" stroke="${stroke || "none"}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  function arrow(p, q, col, w = 2.6) {
+    const dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, L = 14, W = 5.5;
+    const b = [q[0] - ux * L, q[1] - uy * L];
+    return seg(p, b, col, w) + poly([q, [b[0] - uy * W, b[1] + ux * W], [b[0] + uy * W, b[1] - ux * W]], null, col, 0);
+  }
+  function txt(p, s, col, anchor = "middle", size = 22, family = "var(--font-body)") {
+    return `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" fill="${col}" font-size="${size}" font-family="${family}" text-anchor="${anchor}" dominant-baseline="middle">${s}</text>`;
+  }
+  // nom de vecteur : lettre italique surmontée d'une petite flèche (la flèche combinante n'existe pas dans toutes les polices)
+  function vecLabel(p, letter, col, anchor = "start") {
+    const w = 12, x0 = anchor === "end" ? p[0] - w : anchor === "middle" ? p[0] - w / 2 : p[0];
+    const t = `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" fill="${col}" font-size="22" font-style="italic" font-family="Georgia, 'Times New Roman', serif" text-anchor="${anchor}" dominant-baseline="middle">${letter}</text>`;
+    const y = p[1] - 15, a = [x0 + 1, y], b = [x0 + w + 1, y];
+    return t + seg(a, [b[0] - 4, y], col, 1.6) + poly([b, [b[0] - 6, y - 3.2], [b[0] - 6, y + 3.2]], null, col, 0);
+  }
+
+  function tigeNorm() {
+    const t = state.tige, n = Math.hypot(t[0], t[1], t[2]);
+    return [t[0] / n, t[1] / n, t[2] / n];
+  }
+
+  // ---------- perspective exacte : même algorithme que \PivotPersp ----------
+  // repère LOCAL de la liaison (son axe est le x local) : clé axe=x|y|z de la bibliothèque
+  //   axe y : x local = y, y local = z, z local = x ;  axe z : x local = z, y local = x, z local = y
+  function local(g) {
+    if (state.axe === "y") return { Xx: g.Yx, Xy: g.Yy, Yx: g.Zx, Yy: g.Zy, Zx: g.Xx, Zy: g.Xy };
+    if (state.axe === "z") return { Xx: g.Zx, Xy: g.Zy, Yx: g.Xx, Yy: g.Xy, Zx: g.Yx, Zy: g.Yy };
+    return g;
+  }
+  function persp(a, e, r, s, paper) {
+    const v = local(vue(a, e, r)), C = PAL[state.pal];
+    const P = (u, y, w) => [s * (u * v.Xx + y * v.Yx + w * v.Zx), -s * (u * v.Xy + y * v.Yy + w * v.Zy)];
+    const Vx = v.Yx * v.Zy - v.Yy * v.Zx, Vy = v.Zx * v.Xy - v.Zy * v.Xx, Vz = v.Xx * v.Yy - v.Xy * v.Yx;
+    const sens = Vx > 0 ? 1 : -1, thc = deg(Math.atan2(Vz, Vy));
+    const U = sens * D.L / 2, Uc = -U;
+    // Fx : longueur apparente de l'axe (1 quand il est dans le plan de la feuille, 0 quand il lui est perpendiculaire).
+    // Butées : longueur 3D fixe, direction x × v = (0, -Vz, Vy) : grand axe du contour de la rondelle que représente la butée.
+    // Elle est toujours dans le plan de la feuille et perpendiculaire à l'axe sur le dessin : la butée reste visible
+    // à tous les angles de vue (par ex. azimut 0, élévation 90).
+    const Fx = Math.min(1, Math.hypot(v.Xx, v.Xy));
+    const Bn = Math.max(1e-4, Math.hypot(Vy, Vz));
+    const By = -Vz / Bn * D.but / 2, Bz = Vy / Bn * D.but / 2;
+    const axeVu = Fx > 0.03, tranche = Math.abs(Vx) < 0.03;
+    const [tx, ty, tz] = tigeNorm(), Tr = Math.hypot(ty, tz) || 1e-9;
+    const Tvis = (Vy * ty + Vz * tz) / Tr;
+    const cercle = (u, t1, t2, n = 48) => { const pts = []; for (let i = 0; i <= n; i++) { const t = rad(t1 + (t2 - t1) * i / n); pts.push(P(u, D.R * Math.cos(t), D.R * Math.sin(t))); } return pts; };
+    const pied = [D.R * tx / Tr, D.R * ty / Tr, D.R * tz / Tr];
+    const bout = [pied[0] + D.tige * tx, pied[1] + D.tige * ty, pied[2] + D.tige * tz];
+    let o = "";
+    const supportDerriere = sens > 0 && axeVu;   // vu de bout : le support rejoint le centre du cercle, donc devant
+    const support = () => seg(P(-D.axe, -D.sup, 0), P(-D.axe, 0, 0), C.un);
+    const cote = side => {
+      let r = "";
+      if (axeVu) {
+        r += seg(P(side * D.L / 2, 0, 0), P(side * D.axe, 0, 0), C.un);
+        if (state.dirs && side > 0) r += arrow(P(D.axe, 0, 0), P(D.axe + D.fl, 0, 0), C.vec);
+        if (state.dirs && side < 0) { const pa = P(-D.axe, 0, 0); r += `<circle cx="${pa[0]}" cy="${pa[1]}" r="5" fill="${C.vec}"/>`; }
+      }
+      return r;
+    };
+    // 1) derrière
+    if (supportDerriere) o += support();
+    o += cote(-sens);
+    if (Tvis < -1e-3) o += seg(P(0, 0, 0), P(...bout), C.deux);
+    // 2) cylindre
+    o += poly(cercle(Uc, thc - 90, thc + 90).concat(cercle(U, thc + 90, thc + 270)), null, paper, 0);
+    o += poly(cercle(Uc, thc - 90, thc + 90), C.deux, null, sw, false);
+    for (const k of [90, -90]) { const t = rad(thc + k); o += seg(P(Uc, D.R * Math.cos(t), D.R * Math.sin(t)), P(U, D.R * Math.cos(t), D.R * Math.sin(t)), C.deux); }
+    o += poly(cercle(U, 0, 360, 72), C.deux, paper);
+    if (tranche) o += seg(P(-D.L / 2, 0, 0), P(D.L / 2, 0, 0), C.un);
+    // 3) devant
+    if (!supportDerriere) o += support();
+    o += cote(sens);
+    if (Tvis >= -1e-3) {   // tige sur le contour (Tvis ≈ 0, aux arrondis près) : vue, avec sa soudure
+      o += seg(P(...pied), P(...bout), C.deux);
+      if (state.soud && !tranche) {   // axe parallèle à la feuille : dessin plan, pas de soudure (comme le symbole normalisé)
+        const pts = [];
+        for (let i = 0; i <= 18; i++) { const t = rad(90 * i / 18); pts.push(P(pied[0] - D.soud * Math.cos(t) + D.soud * Math.sin(t) * tx, pied[1] + D.soud * Math.sin(t) * ty, pied[2] + D.soud * Math.sin(t) * tz)); }
+        pts.push(P(...pied));
+        o += poly(pts, null, C.deux, 0);
+      }
+    }
+    // 4) textes
+    if (state.dirs && axeVu) {
+      const pa = P(-D.axe, 0.1, 0), px = P(D.axe + D.fl, 0.08, 0);
+      o += txt([pa[0] - 10, pa[1] - 10], "A", C.vec, "end", 22, "var(--font-body)");
+      o += vecLabel([px[0] + 8, px[1] - 8], state.axe, C.vec);
+    }
+    return { svg: o, v, Vx, Vy, Vz };
+  }
+
+  // ---------- symboles plans normalisés : \PivotCote et \PivotBout ----------
+  // \PivotPlan : r = rotation du symbole dans la feuille ; m = -1 : symbole retourné
+  //   (vue de côté : y inversé ; vue de bout : z inversé). Les textes restent droits.
+  function cote2D(s, paper, m = 1, r = 0) {
+    const C = PAL[state.pal], P = (x, y) => { const q = rot([s * x, m * s * y], r); return [q[0], -q[1]]; };
+    const [tx, ty, tz] = tigeNorm(), Tr = Math.hypot(ty, tz) || 1e-9;
+    let o = seg(P(-D.axe, -D.sup), P(-D.axe, 0), C.un);
+    o += seg(P(0, 0), P(D.R * tx / Tr + D.tige * tx, D.R * ty / Tr + D.tige * ty), C.deux);
+    o += poly([P(-D.L / 2, -D.R), P(D.L / 2, -D.R), P(D.L / 2, D.R), P(-D.L / 2, D.R)], C.deux, paper);
+    o += seg(P(-D.axe, 0), P(D.axe, 0), C.un);
+    if (state.dirs) {
+      o += arrow(P(D.axe, 0), P(D.axe + D.fl, 0), C.vec);
+      const pa = P(-D.axe, 0); o += `<circle cx="${pa[0]}" cy="${pa[1]}" r="5" fill="${C.vec}"/>`;
+      // étiquettes placées dans le repère du symbole (elles suivent rotation et retournement), texte droit
+      o += txt(P(-D.axe - 0.08, 0.16), "A", C.vec, "middle");
+      o += vecLabel(P(D.axe + D.fl - 0.12, 0.2), state.axe, C.vec, "middle");
+    }
+    return o;
+  }
+  function bout2D(s, paper, m = 1, r = 0) {
+    const C = PAL[state.pal], P = (x, y) => { const q = rot([m * s * x, s * y], r); return [q[0], -q[1]]; };
+    const [tx, ty, tz] = tigeNorm(), Tr = Math.hypot(ty, tz) || 1e-9;
+    let o = seg(P(0, 0), P(0, -D.sup), C.un);
+    o += seg(P(0, 0), P(D.R * tz / Tr + D.tige * tz, D.R * ty / Tr + D.tige * ty), C.deux);
+    o += `<circle cx="0" cy="0" r="${(s * D.R).toFixed(2)}" fill="${paper}" stroke="${C.deux}" stroke-width="${sw}"/>`;
+    o += seg(P(0, 0), P(0, -D.sup), C.un);   // pivot glissant : le support rejoint le centre du cercle
+    if (state.pc) { const c = P(0, 0); o += `<circle cx="${c[0]}" cy="${c[1]}" r="6.5" fill="${C.un}"/>`; }   // clé point centre
+    return o;
+  }
+
+  // ---------- trièdre d'orientation (coin de la feuille) ----------
+  function triedre(v, Vx, Vy, Vz) {
+    const o0 = [-290, 225], k = 62, col = "#5d6b7c";   // assez loin du bord gauche pour un axe dirigé vers la gauche
+    const axes = [["x", [v.Xx, v.Xy], Vx], ["y", [v.Yx, v.Yy], Vy], ["z", [v.Zx, v.Zy], Vz]];
+    let o = "";
+    for (const [n, d, vis] of axes) {
+      const len = Math.hypot(d[0], d[1]);
+      if (len < 0.12) {
+        // axe (presque) perpendiculaire à la feuille : ⊙ vers l'observateur, ⊗ vers l'arrière
+        o += `<circle cx="${o0[0]}" cy="${o0[1]}" r="9" fill="none" stroke="${col}" stroke-width="2"/>`;
+        o += vis > 0 ? `<circle cx="${o0[0]}" cy="${o0[1]}" r="2.6" fill="${col}"/>`
+                     : seg([o0[0] - 6, o0[1] - 6], [o0[0] + 6, o0[1] + 6], col, 2) + seg([o0[0] - 6, o0[1] + 6], [o0[0] + 6, o0[1] - 6], col, 2);
+        o += vecLabel([o0[0] + 14, o0[1] + 18], n, col, "start");
+      } else {
+        const q = [o0[0] + k * d[0], o0[1] - k * d[1]];
+        o += arrow(o0, q, col, 2);
+        o += vecLabel([q[0] + 14 * d[0] / len - (d[0] < -0.2 ? 6 : 0), q[1] - 14 * d[1] / len], n, col, d[0] < -0.2 ? "end" : "start");
+      }
+    }
+    return o;
+  }
+
+  // ---------- rendu ----------
+  // ---------- aimantation : les valeurs planes « collent » ----------
+  // L'angle demandé (souris, curseur, clavier) est gardé à part (raw) ; l'angle affiché reste collé à la valeur plane
+  // tant que l'angle demandé en est à moins de TOL, puis se décolle.
+  const TOL = 5;
+  const AZ_PLANS = [0, 90, -90, 180, -180];
+  const stickAz = a => { if (!state.snap) return a; for (const t of AZ_PLANS) if (Math.abs(a - t) < TOL) return t === -180 ? 180 : t; return a; };
+  const stickEl = e => (state.snap && Math.abs(e) < TOL ? 0 : e);
+  const raw = { az: state.az, el: state.el, ro: 0 };
+  function setRaw(a, e, r = raw.ro) { raw.az = a; raw.el = e; raw.ro = r; state.az = stickAz(a); state.el = stickEl(e); state.ro = stickAz(r); render(); }
+  function render() {
+    const paper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#fbfcfd";
+    const { az, el, ro } = state;
+    const SZ = S * state.zoom;   // zoom : on agrandit le dessin, pas l'épaisseur des traits ni les textes
+    const p = persp(az, el, ro, SZ, paper), v = p.v;
+    // \PivotEspace : détection des deux cas plans à partir de la projection (l'aimantation rend les angles exacts)
+    //   axe perpendiculaire à la feuille -> \PivotPlan{bout}, tourné pour que y garde sa direction, retourné si z s'inverse
+    //   axe parallèle à la feuille       -> \PivotPlan{cote}, tourné suivant l'axe projeté, retourné si y passe de l'autre côté
+    const TOLP = 0.03;   // même tolérance que \liaTolPlan dans la bibliothèque
+    let mode = "persp", m = 1, r = 0;
+    if (Math.hypot(v.Xx, v.Xy) < TOLP) {
+      mode = "bout"; r = deg(Math.atan2(v.Yy, v.Yx)) - 90; m = (v.Zx * v.Yy - v.Zy * v.Yx) < 0 ? -1 : 1;
+    } else if (Math.abs(p.Vx) < TOLP) {
+      mode = "cote"; r = deg(Math.atan2(v.Xy, v.Xx)); m = (v.Xx * v.Yy - v.Xy * v.Yx) < -1e-3 ? -1 : 1;
+    }
+    r = Math.round(r * 10) / 10; if (Object.is(r, -0)) r = 0;
+    let body;
+    if (mode === "cote") body = cote2D(SZ, paper, m, r);
+    else if (mode === "bout") body = bout2D(SZ, paper, m, r);
+    else body = p.svg;
+    // trièdre : base GLOBALE (x, y, z), indépendante de l'axe choisi pour la liaison
+    const vg = vue(az, el, ro);
+    const tri = triedre(vg, vg.Yx * vg.Zy - vg.Yy * vg.Zx, vg.Zx * vg.Xy - vg.Zy * vg.Xx, vg.Xx * vg.Yy - vg.Xy * vg.Yx);
+    $("svg").innerHTML = `<g transform="translate(20 -10)">${body}</g>` + (state.triedre ? tri : "");
+    const chip = $("chip"), chip2 = $("chip2");
+    if (mode === "persp") {
+      chip.className = "chip persp"; chip.textContent = "Perspective (projection exacte)";
+      const tr = Math.abs(p.Vx) < 0.03, endOn = Math.hypot(p.v.Xx, p.v.Xy) <= 0.03;
+      chip2.hidden = !(tr || endOn);
+      chip2.textContent = tr ? "Axe parallèle à la feuille : arbre tracé à travers le boîtier" : "Axe vu de bout : le support rejoint le centre";
+    } else {
+      chip.className = "chip norm";
+      chip.textContent = (mode === "cote" ? "Axe dans le plan de la feuille : symbole plan, vue de côté" : "Axe perpendiculaire à la feuille : symbole plan, vue de bout")
+        + (r !== 0 ? `, tourné de ${fmt(r)}°` : "") + (m < 0 ? ", retourné" : "");
+      chip2.hidden = true;
+    }
+    $("readout").textContent = `az ${fmt(az)}° · él ${fmt(el)}° · roulis ${fmt(ro)}°`;
+    // champs numériques : on ne réécrit pas celui que l'élève est en train de taper
+    for (const [id, val] of [["azNum", state.az], ["elNum", state.el], ["roNum", state.ro]]) { const f = $(id); if (document.activeElement !== f) f.value = fmt(val); }
+    $("roNum").classList.toggle("stuck", state.snap && AZ_PLANS.includes(state.ro));
+    $("ro").value = state.ro;
+    $("azNum").classList.toggle("stuck", state.snap && AZ_PLANS.includes(state.az));
+    $("elNum").classList.toggle("stuck", state.snap && state.el === 0);
+
+    $("az").value = state.az; $("el").value = state.el;
+    const n = x => fmt(x).replace(",", ".");
+    const keys = [state.axe !== "x" ? `axe=${state.axe}` : "", `couleurs=${state.pal}`, `tige={${state.tige.join(",")}}`, `soudure=${state.soud}`, state.pc ? "point centre" : "", `mode=${state.dirs ? "directions" : "complete"}`].filter(Boolean).join(",");
+    const cle = ro !== 0 ? `vue roulis={${n(az)}}{${n(el)}}{${n(ro)}}` : `vue={${n(az)}}{${n(el)}}`;
+    // \PivotEspace fait la détection lui-même ; dans un cas plan, on donne aussi l'appel direct de \PivotPlan
+    let code = `\\begin{tikzpicture}\n  \\liaReglages{${keys}}\n  \\PivotGlissantEspace[${cle}]\n\\end{tikzpicture}`;
+    if (mode !== "persp") {
+      const o = [r !== 0 ? `plan rotation=${n(r)}` : "", m < 0 ? "plan miroir" : ""].filter(Boolean).join(",");
+      code += `\n% équivalent, symbole plan seul :\n\\begin{tikzpicture}\n  \\liaReglages{${keys}}\n  \\PivotGlissantPlan${o ? `[${o}]` : ""}{${mode}}\n\\end{tikzpicture}`;
+    }
+    $("tikz").textContent = code;
+    lastCode = code;
+    $("axeNom").textContent = state.axe; $("axeNom2").textContent = state.axe;
+    // symboles de référence
+    $("refCote").innerHTML = `<g transform="translate(-10 0)">${cote2D(120, paper)}</g>`;
+    $("refBout").innerHTML = bout2D(120, paper);
+  }
+
+  let lastCode = "";
+  // ---------- interactions ----------
+  document.querySelectorAll("[data-axe]").forEach(b => b.addEventListener("click", () => {
+    state.axe = b.dataset.axe;
+    document.querySelectorAll("[data-axe]").forEach(x => x.classList.toggle("on", x === b));
+    render();
+  }));
+  const clampEl = e => Math.max(-90, Math.min(90, e));
+  const wrapAz = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+  $("az").addEventListener("input", e => setRaw(+e.target.value, raw.el));
+  $("el").addEventListener("input", e => setRaw(raw.az, +e.target.value));
+  $("ro").addEventListener("input", e => setRaw(raw.az, raw.el, +e.target.value));
+  $("snap").addEventListener("change", e => { state.snap = e.target.checked; setRaw(raw.az, raw.el); });
+  $("soud").addEventListener("change", e => { state.soud = e.target.checked; render(); });
+  $("pc").addEventListener("change", e => { state.pc = e.target.checked; render(); });
+  $("dirs").addEventListener("change", e => { state.dirs = e.target.checked; render(); });
+  $("triedre").addEventListener("change", e => { state.triedre = e.target.checked; render(); });
+  $("tige").addEventListener("change", e => { state.tige = e.target.value.split(",").map(Number); render(); });
+  const setPal = pal => { state.pal = pal; $("palRB").classList.toggle("on", pal === "rouge-bleu"); $("palCO").classList.toggle("on", pal === "cyan-orange"); render(); };
+  $("palRB").addEventListener("click", () => setPal("rouge-bleu"));
+  $("palCO").addEventListener("click", () => setPal("cyan-orange"));
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let anim = null;
+  function goTo(a, e, r = 0) {
+    if (anim) cancelAnimationFrame(anim);
+    if (reduce) { setRaw(a, e, r); return; }
+    const a0 = state.az, e0 = state.el, r0 = state.ro, t0 = performance.now(), T = 450;
+    let da = wrapAz(a - a0), dr = wrapAz(r - r0);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / T), s = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      // pendant l'animation, pas d'aimantation (sinon le mouvement saute) ; la position finale est exacte
+      state.az = wrapAz(a0 + da * s); state.el = e0 + (e - e0) * s; state.ro = wrapAz(r0 + dr * s); render();
+      if (k < 1) anim = requestAnimationFrame(step); else setRaw(a, e, r);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  // vues de bout et de côté : elles dépendent de l'axe choisi pour la liaison
+  const VUES = { x: { bout: [90, 0], cote: [0, 0] }, y: { bout: [0, 90], cote: [0, 0] }, z: { bout: [0, 0], cote: [90, 0] } };
+  document.querySelectorAll("[data-vue]").forEach(b => b.addEventListener("click", () => {
+    const [a, e] = VUES[state.axe][b.dataset.vue]; goTo(a, e, 0);
+  }));
+  document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+    const [a, e, r = 0] = b.dataset.preset.split(",").map(Number); goTo(a, e, r);
+  }));
+
+  const stage = $("stage");
+  let drag = null;
+  // pointeurs actifs : un doigt (ou la souris) fait tourner, deux doigts zooment (pincement)
+  const pointers = new Map(); let pinch = null;
+  const ecart = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  stage.addEventListener("pointerdown", e => {
+    if (e.target.closest("#tools")) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); stage.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) { drag = null; pinch = { d: ecart(), z: state.zoom }; return; }
+    drag = { x: e.clientX, y: e.clientY, az: raw.az, el: raw.el, ro: raw.ro };
+  });
+  stage.addEventListener("pointermove", e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) { setZoom(pinch.z * ecart() / pinch.d); return; }
+    if (!drag) return;
+    const r = stage.getBoundingClientRect(), k = 360 / Math.max(300, r.width);
+    if (e.shiftKey) setRaw(drag.az, drag.el, wrapAz(drag.ro - (e.clientX - drag.x) * k));   // Maj + glisser : roulis
+    else setRaw(wrapAz(drag.az - (e.clientX - drag.x) * k), clampEl(drag.el + (e.clientY - drag.y) * k), drag.ro);
+  });
+  const end = e => { pointers.delete(e && e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) drag = null; };
+  stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+  stage.addEventListener("keydown", e => {
+    const d = e.shiftKey ? 5 : 1;
+    if (e.key === "ArrowLeft") setRaw(wrapAz(raw.az + d), raw.el);
+    else if (e.key === "ArrowRight") setRaw(wrapAz(raw.az - d), raw.el);
+    else if (e.key === "ArrowUp") setRaw(raw.az, clampEl(raw.el - d));
+    else if (e.key === "ArrowDown") setRaw(raw.az, clampEl(raw.el + d));
+    else if (e.key === "PageUp") setRaw(raw.az, raw.el, wrapAz(raw.ro + d));
+    else if (e.key === "PageDown") setRaw(raw.az, raw.el, wrapAz(raw.ro - d));
+    else return;
+    e.preventDefault();
+  });
+
+  // ---------- zoom de la figure ----------
+  function setZoom(z) { state.zoom = Math.max(0.4, Math.min(5, z)); render(); }
+  $("zIn").addEventListener("click", () => setZoom(state.zoom * 1.25));
+  $("zOut").addEventListener("click", () => setZoom(state.zoom / 1.25));
+  $("z11").addEventListener("click", () => setZoom(1));
+  stage.addEventListener("wheel", e => { e.preventDefault(); setZoom(state.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  // ---------- plein écran (le cadre de la figure) ----------
+  const sheet = document.querySelector(".sheet");
+  if (!document.fullscreenEnabled) $("fs").hidden = true;
+  $("fs").addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else sheet.requestFullscreen().catch(() => { $("fs").hidden = true; });
+  });
+  document.addEventListener("fullscreenchange", () => { $("fs").textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran"; });
+  // ---------- réglages à droite / dessous (mémorisé sur l'appareil) ----------
+  function setLayout(l) {
+    $("layoutBtn").textContent = l === "dessous" ? "Réglages : dessous" : "Réglages : à droite";
+    document.querySelector(".main").classList.toggle("dessous", l === "dessous");
+    try { localStorage.setItem("anim-layout", l); } catch (e) {}
+  }
+  let layout = "droite"; try { layout = localStorage.getItem("anim-layout") === "dessous" ? "dessous" : "droite"; } catch (e) {}
+  setLayout(layout);
+  $("layoutBtn").addEventListener("click", () => { layout = layout === "dessous" ? "droite" : "dessous"; setLayout(layout); });
+  // ---------- valeurs tapées à la main et boutons − / + (valeur exacte, sans aimantation) ----------
+  function setExact(a, e, r) {
+    raw.az = state.az = wrapAz(a); raw.el = state.el = clampEl(e); raw.ro = state.ro = wrapAz(r); render();
+  }
+  for (const [id, k] of [["azNum", "az"], ["elNum", "el"], ["roNum", "ro"]]) {
+    const f = $(id);
+    const valider = () => {
+      const v = parseFloat(f.value.replace(",", ".").replace(/[^0-9.+-]/g, ""));
+      if (!Number.isFinite(v)) { f.value = fmt(state[k]); return; }
+      const t = { az: state.az, el: state.el, ro: state.ro }; t[k] = v; setExact(t.az, t.el, t.ro); f.value = fmt(state[k]);
+    };
+    f.addEventListener("change", valider);
+    f.addEventListener("keydown", e => { if (e.key === "Enter") { valider(); f.select(); } });
+    f.addEventListener("focus", () => f.select());
+  }
+  document.querySelectorAll("[data-pas]").forEach(b => b.addEventListener("click", e => {
+    const [k, d] = b.dataset.pas.split(","); const t = { az: state.az, el: state.el, ro: state.ro };
+    t[k] = Math.round((t[k] + (+d) * (e.shiftKey ? 5 : 1)) * 10) / 10; setExact(t.az, t.el, t.ro);
+  }));
+
+  $("copy").addEventListener("click", () => {
+    const t = $("tikz").textContent, ok = () => { $("copied").hidden = false; setTimeout(() => { $("copied").hidden = true; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(ok).catch(() => { const r = document.createRange(); r.selectNodeContents($("tikz")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+    }
+  });
+  // ---------- téléchargement : archive .zip (pivot.tex + schema-cinematique-lib.tex) ----------
+  // Le format .tex n'est pas accepté seul par le téléchargement des pages : on l'emballe dans un .zip (sans compression).
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x0021, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x0021, true); c.setUint32(16, crc, true);
+      c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+      c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), name, data); central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const cdSize = central.reduce((n, a) => n + a.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    const all = [...parts, ...central, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((n, a) => n + a.length, 0));
+    let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+    return out;
+  }
+  function documentTex() {
+    return `% Liaison pivot glissant : dessin produit par le démonstrateur « Pivot glissant orientable »
+% Compiler avec pdflatex ; schema-cinematique-lib.tex doit être dans le même dossier.
+% Orientation : azimut ${fmt(state.az)}°, élévation ${fmt(state.el)}°, roulis ${fmt(state.ro)}° ; axe de la liaison : ${state.axe}.
+\\documentclass[tikz,border=3mm]{standalone}
+\\usepackage[T1]{fontenc}
+\\input{schema-cinematique-lib}   % charge tikz, ses bibliothèques et esvect (pour \\vv)
+\\begin{document}
+${lastCode}
+\\end{document}
+`;
+  }
+  const libTex = $("libtex").textContent.replace(/^\n/, "");
+  window.__pivotZip = () => zip([{ name: "pivot-glissant.tex", text: documentTex() }, { name: "schema-cinematique-lib.tex", text: libTex }]);
+  let downloads = null;
+  // Fichier ouvert directement dans un navigateur (hors claude.ai) : téléchargement classique par un lien temporaire
+  const horsClaude = !(window.claude && window.claude.use);
+  (async () => {
+    if (horsClaude) { $("dl").disabled = false; return; }
+    try { downloads = await window.claude.use("downloads"); } catch (e) { downloads = null; }
+    $("dl").disabled = !downloads;
+    if (!downloads) $("dlNote").textContent = "Le téléchargement n'est pas disponible dans cet affichage : copiez le code ci-dessus.";
+  })();
+  $("dl").addEventListener("click", () => {
+    if (horsClaude) {
+      const url = URL.createObjectURL(new Blob([window.__pivotZip()], { type: "application/zip" }));
+      const a = document.createElement("a"); a.href = url; a.download = "pivot-glissant-tikz.zip";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      $("dlNote").textContent = "Archive pivot-glissant-tikz.zip téléchargée : décompressez-la puis compilez pivot-glissant.tex avec pdflatex.";
+      return;
+    }
+    if (!downloads) return;
+    const note = $("dlNote");
+    downloads.save({ filename: "pivot-glissant-tikz.zip", data: window.__pivotZip() })
+      .then(() => { note.textContent = "Archive enregistrée : décompressez-la puis compilez pivot-glissant.tex avec pdflatex."; })
+      .catch(err => {
+        const c = err && err.code;
+        note.textContent = c === "declined" ? "Téléchargement annulé."
+          : c === "rate_limited" ? "Une demande de téléchargement est déjà ouverte : réessayez dans un instant."
+          : c === "host_unavailable" ? "Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur."
+          : "Téléchargement impossible ici : copiez le code ci-dessus.";
+      });
+  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
+  render();
+})();
+</script>
+
+</body>
+</html>

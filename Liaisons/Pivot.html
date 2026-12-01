@@ -562,7 +562,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   liaTexte/.style={font=\fontsize{9}{10}\selectfont,inner sep=1pt},
 }
 % ---------- clés ----------
-\newif\ifliaComplete\newif\ifliaSoudure\newif\ifliaButeeAuto\newif\ifliaPlanMiroir
+\newif\ifliaButees\liaButeestrue\newif\ifliaPointCentre\newif\ifliaComplete\newif\ifliaSoudure\newif\ifliaButeeAuto\newif\ifliaPlanMiroir
 \pgfkeys{/lia/.is family, /lia,
   mode/.is choice,
   mode/directions/.code={\liaCompletefalse},
@@ -596,6 +596,8 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   %   Les vues planes normalisées (\PivotCote) dessinent toujours des butées perpendiculaires à l'axe.
   butee/.code={\def\liaTmp{#1}\def\liaAuto{auto}\ifx\liaTmp\liaAuto\liaButeeAutotrue\def\liaButeeAngle{0}\else\liaButeeAutofalse\def\liaButeeAngle{#1}\fi},
   soudure/.is if=liaSoudure,
+  butees/.is if=liaButees,
+  point centre/.is if=liaPointCentre,   % pivot glissant, vue de bout : point (pièce 1) au centre du cercle (false par défaut)   % false : pivot glissant (pas de butées ; en vue de bout, le support rejoint le centre du cercle)
   % axe de la liaison : x (par défaut), y ou z. Le symbole est défini avec son axe suivant x local ; axe=y ou z
   %   fait tourner l'objet (permutation circulaire x->y->z, trièdre direct conservé) ; l'étiquette de l'axe suit.
   axe/.is choice, axe/x/.code={\def\liaAxeNom{x}}, axe/y/.code={\def\liaAxeNom{y}}, axe/z/.code={\def\liaAxeNom{z}},
@@ -638,7 +640,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
 \newcommand{\liaPerspCote}[1]{% #1 = -1 ou 1
   \ifdim\liaAxeVu pt>0pt
     \draw[lia1] \liaP{#1*\liaL/2}{0}{0} -- \liaP{#1*\liaAxe}{0}{0};                        % bout d'arbre hors du cylindre
-    \draw[lia1] \liaP{#1*(\liaL/2+\liaJeu)}{-\liaBy}{-\liaBz} -- \liaP{#1*(\liaL/2+\liaJeu)}{\liaBy}{\liaBz};   % butée
+    \ifliaButees\draw[lia1] \liaP{#1*(\liaL/2+\liaJeu)}{-\liaBy}{-\liaBz} -- \liaP{#1*(\liaL/2+\liaJeu)}{\liaBy}{\liaBz};\fi   % butée
     \ifliaComplete\else
       \ifdim#1pt>0pt \draw[liaVecteur] \liaP{\liaAxe}{0}{0} -- \liaP{\liaAxe+\liaFleche}{0}{0};\fi   % vecteur x (côté +x)
       \ifdim#1pt<0pt \fill[liaVec] \liaP{-\liaAxe}{0}{0} circle (1.3pt);\fi                         % point A (côté -x)
@@ -667,6 +669,8 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   % support du bâti, sous A : derrière le cylindre si A est du côté caché, ou si l'axe est vu de bout
   % (dans ce dernier cas, comme dans le symbole normalisé, le trait s'arrête au bord du cercle et le cercle reste vide)
   \pgfmathsetmacro{\liaSupportDerriere}{ifthenelse(\liaSens>0 || \liaAxeVu<0.5,1,0)}%
+  % pivot glissant vu de bout : le support rejoint le centre du cercle (symbole normalisé), il passe donc devant
+  \ifliaButees\else\ifdim\liaAxeVu pt<0.5pt\def\liaSupportDerriere{0}\fi\fi
   \ifdim\liaSupportDerriere pt>0pt \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
   % 1) derrière le cylindre : éléments du côté caché, tige si elle part de la face cachée
   \liaPerspCote{-\liaSens}
@@ -677,6 +681,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   \draw[lia2] \liaP{\liaUc}{\liaR*cos(\liaThc+90)}{\liaR*sin(\liaThc+90)} -- \liaP{\liaU}{\liaR*cos(\liaThc+90)}{\liaR*sin(\liaThc+90)};
   \draw[lia2] \liaP{\liaUc}{\liaR*cos(\liaThc-90)}{\liaR*sin(\liaThc-90)} -- \liaP{\liaU}{\liaR*cos(\liaThc-90)}{\liaR*sin(\liaThc-90)};
   \draw[lia2,fill=white] \liaCercle{\liaU}{0}{360};
+  \ifliaHelice\liaHeliceTrace\fi   % hélicoïdale : parties visibles de l'hélice, sur la surface du cylindre
   \ifdim\liaTranche pt>0pt \draw[lia1] \liaP{-\liaL/2}{0}{0} -- \liaP{\liaL/2}{0}{0};\fi
   % 3) devant le cylindre : support (si A est du côté visible), éléments du côté visible, tige si elle part de la face visible, soudure
   \ifdim\liaSupportDerriere pt>0pt\else \draw[lia1] \liaP{-\liaAxe}{-\liaSupport}{0} -- \liaP{-\liaAxe}{0}{0};\fi
@@ -715,8 +720,12 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   % tige : projection EXACTE de son extrémité 3D  r.t/tr + tige.t  (même calcul qu'en perspective) ; partie intérieure masquée par le boîtier
   \draw[lia2] (0,0) -- ({\liaR*\liaTx/\liaTr+\liaTige*\liaTx},{\liaR*\liaTy/\liaTr+\liaTige*\liaTy});
   \draw[lia2,fill=white] (-\liaL/2,-\liaR) rectangle (\liaL/2,\liaR);
-  \draw[lia1] (-\liaAxe,0) -- (\liaAxe,0);
-  \foreach \s in {-1,1} \draw[lia1] ({\s*(\liaL/2+\liaJeu)},{-cos(\liaButeeAngle)*\liaButee/2}) -- ++(0,{cos(\liaButeeAngle)*\liaButee});
+  \ifliaHelice   % hélicoïdale : l'arbre s'arrête aux faces du boîtier ; à l'intérieur, le filet (onde ou diagonale)
+    \draw[lia1] (-\liaAxe,0) -- (-\liaL/2,0) (\liaL/2,0) -- (\liaAxe,0);
+    \ifliaFiletUnique\draw[liaFilet] (-\liaL/2,\liaR) -- (\liaL/2,-\liaR);
+    \else\draw[liaFilet] plot[domain=-\liaL/2:\liaL/2,samples=81,variable=\t] (\t,{\helAmp*\liaR*sin(360*\helTours*(\t+\liaL/2)/\liaL)});\fi
+  \else\draw[lia1] (-\liaAxe,0) -- (\liaAxe,0);\fi
+  \ifliaButees\foreach \s in {-1,1} \draw[lia1] ({\s*(\liaL/2+\liaJeu)},{-cos(\liaButeeAngle)*\liaButee/2}) -- ++(0,{cos(\liaButeeAngle)*\liaButee});\fi
   \ifliaComplete\else
     \draw[liaVecteur] (\liaAxe,0) -- ++(\liaFleche,0) node[liaTexte,text=liaVec,anchor=south east,yshift=2pt] {$\vv{\liaAxeNom}$};
     \fill[liaVec] (-\liaAxe,0) circle (1.3pt);
@@ -728,7 +737,11 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   \draw[lia1] (0,0) -- (0,-\liaSupport);                                    % support du bâti (A se projette au centre)
   \pgfmathsetmacro{\liaTr}{sqrt((\liaTy)^2+(\liaTz)^2)}%
   \draw[lia2] (0,0) -- ({\liaR*\liaTz/\liaTr+\liaTige*\liaTz},{\liaR*\liaTy/\liaTr+\liaTige*\liaTy});   % tige : projection exacte (tz,ty)
-  \draw[lia2,fill=white] (0,0) circle (\liaR);}
+  \draw[lia2,fill=white] (0,0) circle (\liaR);
+  \ifliaHelice   % hélicoïdale : arc intérieur (filet de l'arbre) et support qui le rejoint
+    \draw[lia1] (0,-\helRho) -- (0,-\liaSupport);
+    \draw[lia1] (270:\helRho) arc[start angle=270,end angle=570,radius=\helRho];
+  \else\ifliaButees\else\draw[lia1] (0,0) -- (0,-\liaSupport);\ifliaPointCentre\fill[liaUn] (0,0) circle (1.6pt);\fi\fi\fi}   % pivot glissant : le support rejoint le centre du cercle
 % ---------- FONCTION 2D : symbole plan normalisé ----------
 % \PivotPlan[clés]{cote|bout} : vue de côté (x vers la droite, y vers le haut) ou vue de bout (z vers la droite, y vers le haut),
 %   tournée de « plan rotation » et retournée si « plan miroir » (côté : y inversé ; bout : z inversé). Les textes restent droits.
@@ -773,6 +786,58 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
     \begin{scope}[shift={($(liaV2.east)+(\liaGap+\liaR,0)$)}]
       \PivotBout \ifliaComplete\liaBasePlane{0.30,-0.85}{z}{y}\fi\end{scope}
   \end{tikzpicture}}}
+
+% ---------- PIVOT GLISSANT d'axe (A, x) : le pivot sans ses butées ----------
+%   vue de côté : l'arbre traverse le boîtier, sans butées ; vue de bout : le support rejoint le centre du cercle.
+%   Mêmes clés que le pivot (couleurs, mode, vue, vue roulis, perspective, axe, tige, soudure, préréglages),
+%   plus point centre (false par défaut) : point au centre du cercle en vue de bout.
+\newcommand{\PivotGlissantPlan}[2][]{\PivotPlan[butees=false,#1]{#2}}
+\newcommand{\PivotGlissantEspace}[1][]{\PivotEspace[butees=false,#1]}
+\newcommand{\SchemaPivotGlissant}[1][]{\SchemaPivot[butees=false,#1]}
+
+% ---------- HÉLICOÏDALE d'axe (A, x) : le pivot sans butées, avec un filet ----------
+%   deux représentations du filet (clé filet) :
+%     filet=spires (par défaut) : perspective : hélice à pas à droite de \helTours tours sur la longueur du cylindre,
+%                                 seules ses parties visibles sont tracées ; vue de côté (2D) : onde de \helTours périodes ;
+%     filet=unique              : un seul filet, une demi-spire qui traverse toute la face visible du cylindre (elle montre
+%                                 le sens de l'hélice ; sa phase suit la vue) ; vue de côté (2D) : la diagonale ;
+%   vue de côté (2D) : l'arbre s'arrête aux faces du boîtier ; vue de bout (2D) : arc intérieur (pièce 1) rejoint par le support.
+%  Fonctions : \HelicoidaleEspace[clés], \HelicoidalePlan[clés]{cote|bout}, \SchemaHelicoidale[clés]
+%  Clés : filet=spires|unique ; tours=<nombre> (2.5 par défaut : plus grand = spires plus resserrées) ;
+%         couleur filet=1 (par défaut, couleur de l'arbre qui traverse) ou 2 (couleur du cylindre) ; plus celles du pivot.
+\newcommand{\helAmp}{0.6}    % amplitude de l'onde (vue de côté), en fraction du rayon
+\newcommand{\helRhoF}{0.5}   % rayon de l'arc intérieur (vue de bout), en fraction du rayon
+\newcommand{\helRho}{\helRhoF*\liaR}
+\newcommand{\helTheta}{90}   % angle de départ de l'hélice (côté -x)
+\newif\ifliaHelice\newif\ifliaFiletUnique
+\pgfkeys{/lia/helice/.is if=liaHelice,
+  /lia/tours/.store in=\helTours,
+  /lia/couleur filet/.is choice,
+  /lia/couleur filet/1/.code={\tikzset{liaFilet/.style={lia1}}},
+  /lia/couleur filet/2/.code={\tikzset{liaFilet/.style={lia2}}},
+  /lia/filet/.is choice, /lia/filet/spires/.code={\liaFiletUniquefalse}, /lia/filet/unique/.code={\liaFiletUniquetrue},
+  /lia/tours=2.5, /lia/couleur filet=1}
+% parties visibles de l'hélice (rayon \liaR, x de -L/2 à L/2) : normale (0, cos t, sin t), visible pour t dans (thc-90, thc+90) + 360 k
+\newcommand{\liaHeliceTrace}{%
+  \ifliaFiletUnique   % demi-spire à droite, de la génératrice de contour (thc-90, côté -x) à l'autre (thc+90, côté +x)
+    \draw[liaFilet] plot[domain=-\liaL/2:\liaL/2,samples=41,variable=\t]
+      ({\t*\liaXx+\liaR*cos(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaYx+\liaR*sin(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaZx},
+       {\t*\liaXy+\liaR*cos(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaYy+\liaR*sin(\liaThc-90+180*(\t+\liaL/2)/\liaL)*\liaZy});
+  \else\liaHeliceSpires\fi}
+\newcommand{\liaHeliceSpires}{%
+  \pgfmathsetmacro{\helK}{ceil(\helTours)+1}%
+  \foreach \k in {-1,...,\helK}{%
+    \pgfmathsetmacro{\helXa}{max(-\liaL/2,-\liaL/2+(\liaThc-90+360*\k-\helTheta)*\liaL/(360*\helTours))}%
+    \pgfmathsetmacro{\helXb}{min(\liaL/2,-\liaL/2+(\liaThc+90+360*\k-\helTheta)*\liaL/(360*\helTours))}%
+    \pgfmathsetmacro{\helOk}{ifthenelse(\helXb-\helXa>0.005,1,0)}%
+    \ifdim\helOk pt>0pt\relax
+      \draw[liaFilet] plot[domain=\helXa:\helXb,samples=31,variable=\t]
+        ({\t*\liaXx+\liaR*cos(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaYx+\liaR*sin(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaZx},
+         {\t*\liaXy+\liaR*cos(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaYy+\liaR*sin(\helTheta+360*\helTours*(\t+\liaL/2)/\liaL)*\liaZy});
+    \fi}}
+\newcommand{\HelicoidaleEspace}[1][]{\PivotEspace[butees=false,helice,#1]}
+\newcommand{\HelicoidalePlan}[2][]{\PivotPlan[butees=false,helice,#1]{#2}}
+\newcommand{\SchemaHelicoidale}[1][]{\SchemaPivot[butees=false,helice,#1]}
 
 % =====================================================================
 %  GLISSIÈRE de direction (A, x) : même principe que le pivot (un objet 3D, projections cohérentes)
@@ -906,6 +971,470 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
       \GlissiereCote \ifliaComplete\liaBasePlane{{\liaL/2+0.2},-0.85}{x}{y}\fi\end{scope}
     \begin{scope}[shift={($(liaV2.east)+(\liaGap+\gliHz,0)$)}]
       \GlissiereBout \ifliaComplete\liaBasePlane{0.35,-0.85}{z}{y}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  APPUI PLAN de normale (·, n) : même principe (un objet 3D, projections cohérentes)
+%    pièce 2 : plaque rectangulaire du dessus (côté +n) + tige ; pièce 1 : plaque du dessous (côté -n) + tige opposée.
+%    Repère LOCAL de la liaison : x local = normale, (y, z) locaux = plan de contact.
+%  Fonctions :  \PlanePlan[clés]{cote|bout}   symbole plan (cote : normale vers le haut, z local vers la droite ;
+%                                            bout : normale vers l'observateur, y local à droite, z local en haut)
+%               \PlaneEspace[clés]            3D, avec détection des deux cas plans
+%               \SchemaPlane[clés]            perspective + vue de côté (tableau des liaisons)
+%  Clés propres : normale=x|y|z (y par défaut) ; tige plane={tn,ty,tz} : direction de la tige de 2 dans le repère local
+%    (composante suivant la normale d'abord) ; la tige de 1 est opposée. (1,0,±1) : 45° ; (1,0,0) : tiges suivant la normale.
+%  Autres clés communes : couleurs, mode, vue, vue roulis, perspective, soudure, préréglages.
+% =====================================================================
+\newcommand{\plaA}{0.45}     % demi-largeur des plaques suivant z local (c'est aussi la demi-longueur des traits en vue de côté)
+\newcommand{\plaB}{0.36}     % demi-largeur des plaques suivant y local (rapport 0,8)
+\newcommand{\plaE}{0.10}     % écart entre les deux plaques (suivant la normale)
+\newcommand{\plaTige}{0.55}  % longueur des tiges (depuis le centre de la plaque)
+\newcommand{\plaMarge}{0.15} % plaques -> pied du vecteur normal
+\newcommand{\plaFleche}{0.55}% longueur du vecteur normal
+\pgfkeys{/lia/tige plane/.code args={#1,#2,#3}{\pgfmathsetmacro{\plaTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+  \pgfmathsetmacro{\plaTx}{(#1)/\plaTn}\pgfmathsetmacro{\plaTy}{(#2)/\plaTn}\pgfmathsetmacro{\plaTz}{(#3)/\plaTn}},
+  /lia/normale/.is choice, /lia/normale/x/.code={\def\plaNormNom{x}}, /lia/normale/y/.code={\def\plaNormNom{y}}, /lia/normale/z/.code={\def\plaNormNom{z}}}
+\pgfkeys{/lia/tige plane={1,0,-1},/lia/normale=y,
+  % préréglages : tige à 45° du côté où elle sort nettement de la plaque en perspective (descendante : vers -z local ; montante : vers +z local)
+  /lia/tableau directions/.append style={/lia/tige plane={1,0,-1}},
+  /lia/tableau bases/.append style={/lia/tige plane={1,0,1}}}
+% nom (global) de l'axe horizontal de la vue de côté = z local
+\newcommand{\plaNomZ}{\def\liaTmp{y}\ifx\plaNormNom\liaTmp x\else\def\liaTmp{z}\ifx\plaNormNom\liaTmp y\else z\fi\fi}
+% pied du vecteur normal : dans le plan de la plaque 1, au-delà du bord, du côté le plus à gauche sur le dessin
+\newcommand{\plaPiedVecteur}{%
+  \pgfmathsetmacro{\plaDn}{max(1e-4,sqrt((\liaYx)^2+(\liaZx)^2))}%
+  \pgfmathsetmacro{\plaDy}{-\liaYx/\plaDn}\pgfmathsetmacro{\plaDz}{-\liaZx/\plaDn}%
+  \ifdim\plaDn pt<0.001pt\relax\def\plaDy{0}\def\plaDz{-1}\fi
+  \pgfmathsetmacro{\plaDs}{min(\plaB/max(abs(\plaDy),1e-4),\plaA/max(abs(\plaDz),1e-4))+\plaMarge}%
+  \pgfmathsetmacro{\plaVy}{\plaDs*\plaDy}\pgfmathsetmacro{\plaVz}{\plaDs*\plaDz}}
+\newcommand{\plaVecteur}{%
+  \ifliaComplete\else
+    \draw[liaVecteur] \liaP{-\plaE/2}{\plaVy}{\plaVz} -- \liaP{-\plaE/2+\plaFleche}{\plaVy}{\plaVz}
+      node[liaTexte,text=liaVec,anchor={atan2(\liaXy,\liaXx)+180}] {$\vv{\plaNormNom}$};
+  \fi}
+% plaque i (s = 1 : pièce 2, dessus ; s = -1 : pièce 1, dessous), fond blanc
+\newcommand{\plaPlaque}[2]{\draw[#2,fill=white] \liaP{#1*\plaE/2}{-\plaB}{-\plaA} -- \liaP{#1*\plaE/2}{\plaB}{-\plaA} -- \liaP{#1*\plaE/2}{\plaB}{\plaA} -- \liaP{#1*\plaE/2}{-\plaB}{\plaA} -- cycle;}
+\newcommand{\plaTigeTrace}[2]{\draw[#2] \liaP{#1*\plaE/2}{0}{0} -- \liaP{#1*(\plaE/2+\plaTige*\plaTx)}{#1*\plaTige*\plaTy}{#1*\plaTige*\plaTz};}
+% soudure de 2 : secteur plein dans le plan (normale, tige), de la tige jusqu'à la plaque (côté opposé à la tige)
+\newcommand{\plaSoudure}{%
+  \pgfmathsetmacro{\plaTu}{sqrt((\plaTy)^2+(\plaTz)^2)}%
+  \ifdim\plaTu pt<0.001pt\relax\def\plaUy{0}\def\plaUz{1}\else\pgfmathsetmacro{\plaUy}{\plaTy/\plaTu}\pgfmathsetmacro{\plaUz}{\plaTz/\plaTu}\fi
+  \pgfmathsetmacro{\plaTh}{atan2(\plaTx,\plaTu)}%
+  \fill[liaDeux] plot[domain=\plaTh:180,samples=19,variable=\t]
+    ({(\plaE/2+\liaSoud*sin(\t))*\liaXx+\liaSoud*cos(\t)*\plaUy*\liaYx+\liaSoud*cos(\t)*\plaUz*\liaZx},
+     {(\plaE/2+\liaSoud*sin(\t))*\liaXy+\liaSoud*cos(\t)*\plaUy*\liaYy+\liaSoud*cos(\t)*\plaUz*\liaZy}) -- \liaP{\plaE/2}{0}{0} -- cycle;}
+% ---------- perspective exacte (ordre du peintre) ----------
+\newcommand{\PlanePersp}{%
+  \liaPrepare\plaPiedVecteur
+  \pgfmathsetmacro{\liaFx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+  \ifdim\liaVx pt<0pt\relax   % vue de dessous : plaque 1 devant
+    \plaTigeTrace{1}{lia2}\plaPlaque{1}{lia2}\plaPlaque{-1}{lia1}\plaTigeTrace{-1}{lia1}%
+  \else                       % vue de dessus : plaque 2 devant
+    \plaTigeTrace{-1}{lia1}\plaPlaque{-1}{lia1}\plaPlaque{1}{lia2}\plaTigeTrace{1}{lia2}%
+    \ifliaSoudure\plaSoudure\fi
+  \fi
+  \ifdim\liaFx pt>0.03pt\relax\plaVecteur\fi   % normale vue de bout : pas de vecteur
+  \ifliaComplete\liaBasePersp{{\plaA+0.75},0.35}\fi}
+% ---------- vue de côté, sous la projection courante (normale dans le plan de la feuille) ----------
+%   traits de longueur fixe 2\plaA perpendiculaires à la normale projetée ; tiges : projection exacte
+\newcommand{\PlaneCoteProj}{%
+  \plaPiedVecteur
+  \pgfmathsetmacro{\liaFx}{max(1e-4,sqrt((\liaXx)^2+(\liaXy)^2))}%
+  \pgfmathsetmacro{\plaNx}{\liaXx/\liaFx}\pgfmathsetmacro{\plaNy}{\liaXy/\liaFx}%   % normale projetée (unitaire)
+  \pgfmathsetmacro{\plaPx}{\plaNy}\pgfmathsetmacro{\plaPy}{-\plaNx}%               % direction des traits
+  \pgfmathsetmacro{\plaG}{ifthenelse(\plaPx<-1e-3,-1,1)}%                          % extrémité gauche : -g p
+  \plaTigeTrace{-1}{lia1}\plaTigeTrace{1}{lia2}%
+  \foreach \s/\c in {-1/lia1,1/lia2}
+    \draw[\c] ({\s*\plaE/2*\plaNx-\plaA*\plaPx},{\s*\plaE/2*\plaNy-\plaA*\plaPy}) -- ++({2*\plaA*\plaPx},{2*\plaA*\plaPy});
+  \ifliaComplete\else
+    \draw[liaVecteur] ({-\plaE/2*\plaNx-\plaG*(\plaA+\plaMarge)*\plaPx},{-\plaE/2*\plaNy-\plaG*(\plaA+\plaMarge)*\plaPy})
+      -- ++({\plaFleche*\plaNx},{\plaFleche*\plaNy}) node[liaTexte,text=liaVec,anchor={atan2(\plaNy,\plaNx)+180}] {$\vv{\plaNormNom}$};
+  \fi}
+% ---------- FONCTION 2D ----------
+\newcommand{\PlanePlan}[2][]{{\liaReglages{#1}%
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote   % normale vers le haut, z local vers la droite, y local vers l'observateur
+    \def\liaXx{0}\def\liaXy{1}\def\liaYx{0}\def\liaYy{0}\def\liaZx{1}\def\liaZy{0}%
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\PlaneCoteProj\end{scope}
+  \else                    % normale vers l'observateur, y local à droite, z local en haut
+    \def\liaXx{0}\def\liaXy{0}\def\liaYx{1}\def\liaYy{0}\def\liaZx{0}\def\liaZy{1}%
+    \begin{scope}[rotate=\liaPlanRot,xscale=\ifliaPlanMiroir -1\else 1\fi]\PlanePersp\end{scope}
+  \fi}}
+% ---------- FONCTION 3D ----------
+%   normale parallèle à la feuille : vue de côté (traits de longueur fixe) ; normale perpendiculaire : projection exacte
+%   (une seule plaque visible, la tige de la pièce de devant part de son centre)
+\newcommand{\PlaneEspace}[1][]{{\liaReglages{#1}\let\liaAxeNom\plaNormNom\liaAppliqueAxe\liaPrepare
+  \pgfmathsetmacro{\liaAVx}{abs(\liaVx)}%
+  \ifdim\liaAVx pt<\liaTolPlan pt\relax
+    \PlaneCoteProj\ifliaComplete\liaBasePersp{{\plaA+0.75},0.35}\fi
+  \else
+    \PlanePersp
+  \fi}}
+% ---------- perspective + vue de côté (tableau des liaisons) ----------
+\newcommand{\SchemaPlane}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \PlaneEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\plaA+\plaMarge,0)$)}]
+      \PlanePlan{cote}\ifliaComplete\liaBasePlane{{\plaA+0.3},-0.55}{\plaNomZ}{\plaNormNom}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÉRIQUE (rotule) de centre C
+%    pièce 2 : sphère de rayon \sphR + tige ; pièce 1 : calotte sphérique de rayon \sphRb + support.
+%    Une sphère se projette en cercle quelle que soit la vue : le symbole est le même en 2D et en 3D ;
+%    seules les tiges dépendent de la vue (projection exacte de leur direction 3D, issues du contour).
+%    L'ouverture de la calotte est centrée sur la tige de 2 projetée (demi-ouverture \sphOuv) ;
+%    tige de 2 dirigée vers l'observateur (projection trop courte) : ouverture vers le haut, tige non tracée.
+%  Fonctions :  \SphereEspace[clés]   symbole sous l'orientation réglée (vue, vue roulis, perspective)
+%               \SpherePlan[clés]     vue de côté (x vers la droite, y vers le haut) = \SphereEspace[vue={0}{0}]
+%               \SchemaSphere[clés]   perspective + vue de côté (tableau des liaisons)  (variante à doigt : voir plus bas)
+%  Clés propres : tige sphere={tx,ty,tz} (tige de 2, repère global) ; support sphere={tx,ty,tz} (support de 1).
+%  Autres clés : couleurs, mode, vue, vue roulis, perspective, soudure, préréglages.
+% =====================================================================
+\newcommand{\sphR}{0.22}      % rayon de la sphère (pièce 2)
+\newcommand{\sphRb}{0.30}     % rayon de la calotte (pièce 1)
+\newcommand{\sphOuv}{55}      % demi-ouverture de la calotte (°)
+\newcommand{\sphTige}{0.50}   % longueur de la tige de 2 (hors sphère)
+\newcommand{\sphSupport}{0.45}% longueur du support de 1 (hors calotte)
+\pgfkeys{/lia/tige sphere/.code args={#1,#2,#3}{\def\sphTa{#1}\def\sphTb{#2}\def\sphTc{#3}},
+  /lia/support sphere/.code args={#1,#2,#3}{\def\sphSa{#1}\def\sphSb{#2}\def\sphSc{#3}},
+  /lia/tige sphere={1,1,0}, /lia/support sphere={0,-1,0}}
+% \sphProj{a}{b}{c}{nom} : projection de la direction unitaire (a,b,c) -> \nomX, \nomY (écran), \nomN (longueur), \nomA (angle)
+\newcommand{\sphProj}[4]{%
+  \pgfmathsetmacro{\sphN}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+  \pgfmathsetmacro{\sphPx}{((#1)*\liaXx+(#2)*\liaYx+(#3)*\liaZx)/\sphN}\pgfmathsetmacro{\sphPy}{((#1)*\liaXy+(#2)*\liaYy+(#3)*\liaZy)/\sphN}%
+  \expandafter\let\csname #4X\endcsname\sphPx\expandafter\let\csname #4Y\endcsname\sphPy
+  \pgfmathsetmacro{\sphPn}{sqrt((\sphPx)^2+(\sphPy)^2)}\expandafter\let\csname #4N\endcsname\sphPn
+  \pgfmathsetmacro{\sphPa}{ifthenelse(\sphPn<0.03,90,atan2(\sphPy,\sphPx))}\expandafter\let\csname #4A\endcsname\sphPa}
+% \sphSoudure{cx}{cy}{rayon}{angle}{couleur} : soudure au pied d'une tige issue d'un cercle (sphère ou calotte) :
+%   arc de ±20° autour de la tige, raccordé par deux segments à un point de la tige situé à (cos 20° + sin 20°) × rayon du centre
+%   (les segments font ±45° avec la tige : même construction que dans le code d'origine « Attache sur sphère »)
+\newcommand{\sphSoudure}[5]{\fill[#5] ($(#1,#2)+({#4+20}:#3)$) arc[start angle=#4+20,end angle=#4-20,radius=#3]
+  -- ($(#1,#2)+(#4:{(cos(20)+sin(20))*#3})$) -- cycle;}
+\newcommand{\SphereEspace}[1][]{{\liaReglages{#1}\def\liaAxeNom{x}\liaAppliqueAxe
+  \sphProj{\sphTa}{\sphTb}{\sphTc}{sphT}\sphProj{\sphSa}{\sphSb}{\sphSc}{sphS}%
+  % support de 1, issu de la calotte
+  \ifdim\sphSN pt>0.03pt\relax\draw[lia1] ({\sphRb*cos(\sphSA)},{\sphRb*sin(\sphSA)}) -- ++({\sphSupport*\sphSX},{\sphSupport*\sphSY});
+    \ifliaSoudure\sphSoudure{0}{0}{\sphRb}{\sphSA}{liaUn}\fi\fi
+  % calotte : arc ouvert du côté de la tige de 2
+  \draw[lia1] ({\sphTA+\sphOuv}:\sphRb) arc[start angle=\sphTA+\sphOuv,end angle=\sphTA+360-\sphOuv,radius=\sphRb];
+  % sphère et tige de 2, issue du contour
+  \draw[lia2,fill=white] (0,0) circle (\sphR);
+  \ifdim\sphTN pt>0.03pt\relax
+    \draw[lia2] ({\sphR*cos(\sphTA)},{\sphR*sin(\sphTA)}) -- ++({\sphTige*\sphTX},{\sphTige*\sphTY});
+    \ifliaSoudure\sphSoudure{0}{0}{\sphR}{\sphTA}{liaDeux}\fi
+  \fi
+  % doigt (sphérique à doigt) : court segment de la pièce 2, issu de la sphère, qui traverse la calotte
+  \def\sphDA{999}\def\sphVA{999}%
+  \ifsphDoigt
+    \sphProj{\sphDa}{\sphDb}{\sphDc}{sphD}%
+    \ifdim\sphDN pt>0.03pt\relax
+      \draw[lia2] ({\sphR*cos(\sphDA)},{\sphR*sin(\sphDA)}) -- ++({\sphDoigtL*\sphDX},{\sphDoigtL*\sphDY});
+    \else\def\sphDA{999}\fi
+  \fi
+  \ifliaComplete\liaBasePersp{{\sphRb+0.55},0.25}\else
+    % vecteur de la direction de rotation bloquée (sphérique à doigt), issu de C
+    \ifsphDoigt
+      \sphProj{\sphBa}{\sphBb}{\sphBc}{sphV}%
+      \ifdim\sphVN pt>0.03pt\relax
+        \draw[liaVecteur] (0,0) -- ({\sphVecL*\sphVX},{\sphVecL*\sphVY}) node[liaTexte,text=liaVec,anchor={\sphVA+180}] {$\vv{\sphBloqNom}$};
+      \else\def\sphVA{999}\fi
+    \fi
+    \fill[liaVec] (0,0) circle (1.3pt);
+    % étiquette C : parmi 8 directions, celle qui est la plus loin des tiges, du doigt, de l'ouverture et du vecteur
+    \def\sphCbest{135}\def\sphCscore{-1}%
+    \foreach \c in {135,225,45,315,180,90,270,0}{%
+      \pgfmathsetmacro{\sc}{min(min(min(abs(mod(\c-\sphTA+540,360)-180),ifthenelse(\sphSN>0.03,abs(mod(\c-\sphSA+540,360)-180),180)),
+         ifthenelse(\sphDA<900,abs(mod(\c-\sphDA+540,360)-180),180)),ifthenelse(\sphVA<900,abs(mod(\c-\sphVA+540,360)-180),180))}%
+      \ifdim\sc pt>\sphCscore pt\relax\xdef\sphCbest{\c}\xdef\sphCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\sphCbest+180}] at (\sphCbest:{\sphRb+0.05}) {C};
+  \fi}}
+\newcommand{\SpherePlan}[1][]{\SphereEspace[#1,vue={0}{0}]}
+% ---------- SPHÉRIQUE À DOIGT de centre C ----------
+%   la sphérique, plus un doigt (pièce 2) qui traverse la calotte par une rainure : la rotation autour de la direction
+%   bloquée est supprimée. Le doigt doit être perpendiculaire à la direction bloquée (rainure dans le plan doigt, bloquée).
+%   En mode directions : vecteur de la direction bloquée, issu de C.
+%  Fonctions : \SphereDoigtEspace[clés], \SphereDoigtPlan[clés], \SchemaSphereDoigt[clés]
+%  Clés : doigt={tx,ty,tz} (direction du doigt, repère global ; (-1,0,0) par défaut), bloquee=x|y|z (y par défaut),
+%         plus celles de la sphérique.
+\newcommand{\sphDoigtL}{0.20}  % longueur du doigt hors de la sphère (la calotte est à \sphRb-\sphR = 0,08)
+\newcommand{\sphVecL}{0.62}    % longueur du vecteur de la direction bloquée
+\newif\ifsphDoigt
+\pgfkeys{/lia/a doigt/.is if=sphDoigt,
+  /lia/doigt/.code args={#1,#2,#3}{\def\sphDa{#1}\def\sphDb{#2}\def\sphDc{#3}},
+  /lia/bloquee/.is choice,
+  /lia/bloquee/x/.code={\def\sphBloqNom{x}\def\sphBa{1}\def\sphBb{0}\def\sphBc{0}},
+  /lia/bloquee/y/.code={\def\sphBloqNom{y}\def\sphBa{0}\def\sphBb{1}\def\sphBc{0}},
+  /lia/bloquee/z/.code={\def\sphBloqNom{z}\def\sphBa{0}\def\sphBb{0}\def\sphBc{1}},
+  /lia/doigt={-1,0,0}, /lia/bloquee=y}
+\newcommand{\SphereDoigtEspace}[1][]{\SphereEspace[a doigt,#1]}
+\newcommand{\SphereDoigtPlan}[1][]{\SphereEspace[a doigt,#1,vue={0}{0}]}
+\newcommand{\SchemaSphereDoigt}[1][]{\SchemaSphere[a doigt,#1]}
+\newcommand{\SchemaSphere}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SphereEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\sphRb+0.2,0)$)}]
+      \SpherePlan[mode=directions]\ifliaComplete\liaBasePlane{{\sphRb+0.45},-0.6}{x}{y}\fi\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  CYLINDRE-PLAN (linéaire rectiligne) de ligne (A, ligne) et de normale (normale)
+%    pièce 2 : prisme droit à section triangulaire (« coin »), de longueur 2\cpA, posé sur son arête (la ligne de contact) ;
+%              faces d'extrémité triangulaires perpendiculaires au plan ; tige issue du centre de la face du dessus.
+%    pièce 1 : plaque rectangulaire (plan de contact) + tige sous la plaque.
+%    Repère LOCAL : x local = ligne, y local = normale, z local = x local × y local.
+%    Projection exacte, sauf la vue de côté (ligne et normale dans le plan de la feuille) : le symbole normalisé y est
+%    un trapèze « biseauté » (ligne de contact 2\cpB plus courte que le dessus 2\cpA), purement 2D.
+%    Vue suivant la ligne -> triangle posé sur un trait (projection exacte, vue de bout du tableau).
+%  Fonctions : \CylindrePlanEspace[clés], \CylindrePlanPlan[clés]{cote|bout}, \SchemaCylindrePlan[clés]
+%  Clés propres : ligne=x|y|z (x par défaut), normale=x|y|z (y par défaut, différente de la ligne) ;
+%                 tige cylindre plan={tx,ty,tz} : tige de 2 dans le repère local ((0,1,0) par défaut : suivant la normale).
+% =====================================================================
+\newcommand{\cpA}{0.50}     % demi-longueur de la face du dessus du coin
+\newcommand{\cpB}{0.30}     % demi-longueur de la ligne de contact dans la vue de côté 2D (biseau)
+\newcommand{\cpH}{0.30}     % hauteur du coin
+\newcommand{\cpW}{0.17}     % demi-largeur de la face du dessus
+\newcommand{\cpP}{0.75}     % demi-longueur de la plaque (suivant la ligne)
+\newcommand{\cpQ}{0.40}     % demi-largeur de la plaque
+\newcommand{\cpTige}{0.45}  % tige de 2 (hors du coin) et tige de 1 (sous la plaque)
+\newcommand{\cpFleche}{0.40}% vecteurs (ligne et normale)
+\pgfkeys{/lia/ligne/.is choice, /lia/ligne/x/.code={\def\cpLigneNom{x}}, /lia/ligne/y/.code={\def\cpLigneNom{y}}, /lia/ligne/z/.code={\def\cpLigneNom{z}},
+  /lia/tige cylindre plan/.code args={#1,#2,#3}{\pgfmathsetmacro{\cpTn}{sqrt((#1)^2+(#2)^2+(#3)^2)}%
+    \pgfmathsetmacro{\cpTx}{(#1)/\cpTn}\pgfmathsetmacro{\cpTy}{(#2)/\cpTn}\pgfmathsetmacro{\cpTz}{(#3)/\cpTn}},
+  /lia/ligne=x, /lia/tige cylindre plan={0,1,0}}
+% repère local : x local = ligne, y local = normale (\plaNormNom), z local = x × y (= ± troisième axe)
+\newcommand{\cpGet}[3]{% #1 = nom d'axe, #2 #3 : macros recevant ses projections globales
+  \def\liaTmp{x}\ifx#1\liaTmp\let#2\liaGXx\let#3\liaGXy\fi
+  \def\liaTmp{y}\ifx#1\liaTmp\let#2\liaGYx\let#3\liaGYy\fi
+  \def\liaTmp{z}\ifx#1\liaTmp\let#2\liaGZx\let#3\liaGZy\fi}
+\newcommand{\cpRepere}{%
+  \def\liaAxeNom{x}\liaAppliqueAxe   % enregistre la base globale \liaG..
+  \cpGet\cpLigneNom\liaXx\liaXy \cpGet\plaNormNom\liaYx\liaYy
+  \edef\cpPaire{\cpLigneNom\plaNormNom}%
+  \def\cpTroisieme{x}\def\cpSigne{1}%
+  \def\liaTmp{xy}\ifx\cpPaire\liaTmp\def\cpTroisieme{z}\fi \def\liaTmp{yx}\ifx\cpPaire\liaTmp\def\cpTroisieme{z}\def\cpSigne{-1}\fi
+  \def\liaTmp{yz}\ifx\cpPaire\liaTmp\def\cpTroisieme{x}\fi \def\liaTmp{zy}\ifx\cpPaire\liaTmp\def\cpTroisieme{x}\def\cpSigne{-1}\fi
+  \def\liaTmp{zx}\ifx\cpPaire\liaTmp\def\cpTroisieme{y}\fi \def\liaTmp{xz}\ifx\cpPaire\liaTmp\def\cpTroisieme{y}\def\cpSigne{-1}\fi
+  \cpGet\cpTroisieme\cpZx\cpZy
+  \pgfmathsetmacro{\liaZx}{\cpSigne*\cpZx}\pgfmathsetmacro{\liaZy}{\cpSigne*\cpZy}}
+% face du coin tracée (fond blanc) si sa normale (#1) est tournée vers l'observateur ; #2 : contour
+\newcommand{\cpFace}[2]{\pgfmathsetmacro{\cpVis}{#1}\ifdim\cpVis pt>0.001pt\relax\draw[lia2,fill=white,line join=round] #2 -- cycle;\fi}
+\newcommand{\cpCoin}{%
+  \pgfmathsetmacro{\cpCote}{ifthenelse(abs(\liaVx)<\liaTolPlan && abs(\liaVy)<\liaTolPlan,1,0)}%
+  \ifdim\cpCote pt>0pt\relax   % vue de côté : symbole normalisé, trapèze biseauté (2D)
+    \draw[lia2,fill=white,line join=round] \liaP{-\cpB}{0}{0} -- \liaP{\cpB}{0}{0} -- \liaP{\cpA}{\cpH}{0} -- \liaP{-\cpA}{\cpH}{0} -- cycle;
+  \else                        % prisme droit : faces visibles (convexe)
+  \cpFace{\liaVy}{\liaP{-\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%      dessus
+  \cpFace{-\cpW*\liaVy-\cpH*\liaVz}{\liaP{-\cpA}{0}{0} -- \liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{-\cpA}{\cpH}{-\cpW}}% côté -z
+  \cpFace{-\cpW*\liaVy+\cpH*\liaVz}{\liaP{-\cpA}{0}{0} -- \liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%   côté +z
+  \cpFace{\liaVx}{\liaP{\cpA}{0}{0} -- \liaP{\cpA}{\cpH}{-\cpW} -- \liaP{\cpA}{\cpH}{\cpW}}%                                           bout +x
+  \cpFace{-\liaVx}{\liaP{-\cpA}{0}{0} -- \liaP{-\cpA}{\cpH}{-\cpW} -- \liaP{-\cpA}{\cpH}{\cpW}}%                                        bout -x
+  \fi}
+\newcommand{\cpPlaque}{\draw[lia1,fill=white,line join=round] \liaP{-\cpP}{0}{-\cpQ} -- \liaP{\cpP}{0}{-\cpQ} -- \liaP{\cpP}{0}{\cpQ} -- \liaP{-\cpP}{0}{\cpQ} -- cycle;}
+\newcommand{\cpTigeUn}{\draw[lia1] \liaP{0}{0}{0} -- \liaP{0}{-\cpTige}{0};}
+\newcommand{\cpTigeDeux}{\draw[lia2] \liaP{0}{\cpH}{0} -- \liaP{\cpTige*\cpTx}{\cpH+\cpTige*\cpTy}{\cpTige*\cpTz};}
+\newcommand{\CylindrePlanProj}{%
+  \liaPrepare
+  \ifdim\liaVy pt<-0.001pt\relax   % vue de dessous : la plaque passe devant le coin
+    \cpTigeDeux\cpCoin\cpPlaque\cpTigeUn
+  \else
+    \cpTigeUn\cpPlaque\cpCoin\cpTigeDeux
+  \fi
+  \ifliaComplete\else
+    % ligne (A, ligne) : A au bord de la plaque, vecteur au-delà (si la ligne n'est pas vue de bout)
+    \pgfmathsetmacro{\cpLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+    \ifdim\cpLx pt>0.03pt\relax
+      \draw[liaVecteur] \liaP{\cpP}{0}{0} -- \liaP{\cpP+\cpFleche}{0}{0} node[liaTexte,text=liaVec,anchor={atan2(\liaXy,\liaXx)+180}] {$\vv{\cpLigneNom}$};
+      \fill[liaVec] \liaP{\cpP}{0}{0} circle (1.3pt);
+      \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={atan2(\liaXy,\liaXx)-90}] at \liaP{\cpP}{0}{0} {A};
+    \fi
+    % normale : au coin de la plaque le plus à gauche sur le dessin (si elle n'est pas vue de bout)
+    \pgfmathsetmacro{\cpNy}{sqrt((\liaYx)^2+(\liaYy)^2)}%
+    \ifdim\cpNy pt>0.03pt\relax
+      \pgfmathsetmacro{\cpSx}{ifthenelse(\liaXx>0.001,-1,1)}\pgfmathsetmacro{\cpSz}{ifthenelse(\liaZx>0.001,-1,1)}%
+      \ifdim\cpLx pt<0.03pt\relax\def\cpSx{0}\fi
+      \draw[liaVecteur] \liaP{\cpSx*\cpP}{0}{\cpSz*\cpQ} -- \liaP{\cpSx*\cpP}{\cpFleche+\cpH}{\cpSz*\cpQ}
+        node[liaTexte,text=liaVec,anchor={atan2(\liaYy,\liaYx)+180}] {$\vv{\plaNormNom}$};
+    \fi
+  \fi}
+\newcommand{\CylindrePlanEspace}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\cpRepere\CylindrePlanProj
+  \ifliaComplete\liaBasePersp{{\cpP+0.7},0.4}\fi}}
+% symboles plans : vue de côté (ligne vers la droite, normale vers le haut) et vue de bout (z local vers la droite, normale vers le haut)
+\newcommand{\CylindrePlanPlan}[2][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\cpRepere
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote\def\liaXx{1}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{0}\def\liaZy{0}%
+  \else\def\liaXx{0}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{1}\def\liaZy{0}\fi
+  \CylindrePlanProj
+  \ifliaComplete
+    \ifx\liaTmp\liaVueCote\liaBasePlane{{\cpP+0.25},-0.55}{\cpLigneNom}{\plaNormNom}\else\liaBasePlane{{\cpQ+0.25},-0.55}{\cpTroisieme}{\plaNormNom}\fi
+  \fi}}
+\newcommand{\SchemaCylindrePlan}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \CylindrePlanEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\cpP,0)$)},local bounding box=liaV2] \CylindrePlanPlan{cote}\end{scope}
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\cpQ,0)$)}] \CylindrePlanPlan{bout}\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÈRE-PLAN (ponctuelle) de normale (C, normale)
+%    pièce 2 : sphère de centre C et de rayon \spR, posée sur la plaque ; tige issue du contour (projection exacte).
+%    pièce 1 : plaque rectangulaire + tige sous la plaque.   Repère LOCAL : x local = normale (clé normale, y par défaut).
+%    Normale dans le plan de la feuille : vue de côté du tableau, la plaque devient un trait de longueur fixe 2\spA ;
+%    sinon projection exacte (la sphère reste un cercle).
+%  Fonctions : \SpherePlanEspace[clés], \SpherePlanPlan[clés]{cote} (normale vers le haut, z local vers la droite),
+%              \SchemaSpherePlan[clés]
+%  Clé propre : tige sphere plan={tn,ty,tz} (repère local, composante normale d'abord ; (1,0,1) par défaut : 45°). Clé soudure : sur la sphère.
+% =====================================================================
+\newcommand{\spR}{0.22}      % rayon de la sphère
+\newcommand{\spA}{0.55}      % demi-largeur de la plaque suivant z local (demi-longueur du trait en vue de côté)
+\newcommand{\spB}{0.45}      % demi-largeur de la plaque suivant y local
+\newcommand{\spTige}{0.45}   % tige de 2 (hors sphère)
+\newcommand{\spTigeUn}{0.60} % tige de 1 (sous la plaque : dépasse de la plaque en perspective)
+\newcommand{\spFleche}{0.75} % vecteur normal
+\pgfkeys{/lia/tige sphere plan/.code args={#1,#2,#3}{\def\spTa{#1}\def\spTb{#2}\def\spTc{#3}}, /lia/tige sphere plan={1,0,1}}
+\newcommand{\SpherePlanProj}{%
+  \liaPrepare
+  \pgfmathsetmacro{\spCote}{ifthenelse(abs(\liaVx)<\liaTolPlan,1,0)}%
+  % tige de 2 : direction projetée (\sphProj, repère local -> écran)
+  \sphProj{\spTa}{\spTb}{\spTc}{spT}%
+  \pgfmathsetmacro{\spCx}{\spR*\liaXx}\pgfmathsetmacro{\spCy}{\spR*\liaXy}%   % centre C projeté
+  \def\spPlaque{\ifdim\spCote pt>0pt\relax   % vue de côté : trait de longueur fixe, perpendiculaire à la normale projetée
+      \pgfmathsetmacro{\spFn}{max(1e-4,sqrt((\liaXx)^2+(\liaXy)^2))}%
+      \draw[lia1] ({-\spA*\liaXy/\spFn},{\spA*\liaXx/\spFn}) -- ({\spA*\liaXy/\spFn},{-\spA*\liaXx/\spFn});
+    \else\draw[lia1,fill=white,line join=round] \liaP{0}{-\spB}{-\spA} -- \liaP{0}{\spB}{-\spA} -- \liaP{0}{\spB}{\spA} -- \liaP{0}{-\spB}{\spA} -- cycle;\fi}%
+  \def\spTigeUnT{\draw[lia1] \liaP{0}{0}{0} -- \liaP{-\spTigeUn}{0}{0};}%
+  \def\spSphere{\draw[lia2,fill=white] (\spCx,\spCy) circle (\spR);
+    \ifdim\spTN pt>0.03pt\relax\draw[lia2] ({\spCx+\spR*cos(\spTA)},{\spCy+\spR*sin(\spTA)}) -- ++({\spTige*\spTX},{\spTige*\spTY});
+      \ifliaSoudure\ifdim\spCote pt>0pt\else\sphSoudure{\spCx}{\spCy}{\spR}{\spTA}{liaDeux}\fi\fi\fi}%   pas de soudure dans le symbole plan
+  \ifdim\liaVx pt<-0.001pt\relax \spSphere\spPlaque\spTigeUnT \else \spTigeUnT\spPlaque\spSphere \fi
+  \ifliaComplete\else
+    \fill[liaVec] (\spCx,\spCy) circle (1.3pt);
+    % vecteur normal : depuis le coin de la plaque le plus à gauche (vue de côté : extrémité gauche du trait)
+    \pgfmathsetmacro{\spNn}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+    \def\spNA{999}%
+    \ifdim\spNn pt>0.03pt\relax
+      \pgfmathsetmacro{\spNA}{atan2(\liaXy,\liaXx)}%
+      \ifdim\spCote pt>0pt\relax
+        \pgfmathsetmacro{\spG}{ifthenelse(\liaXy/\spNn<-1e-3,-1,1)}%   extrémité gauche du trait : -g (xy, -xx)
+        \pgfmathsetmacro{\spPx}{-\spG*\spA*\liaXy/\spNn}\pgfmathsetmacro{\spPy}{\spG*\spA*\liaXx/\spNn}%
+      \else
+        \pgfmathsetmacro{\spSy}{ifthenelse(\liaYx>0.001,-1,1)}\pgfmathsetmacro{\spSz}{ifthenelse(\liaZx>0.001,-1,1)}%
+        \pgfmathsetmacro{\spPx}{\spSy*\spB*\liaYx+\spSz*\spA*\liaZx}\pgfmathsetmacro{\spPy}{\spSy*\spB*\liaYy+\spSz*\spA*\liaZy}%
+      \fi
+      \draw[liaVecteur] (\spPx,\spPy) -- ++({\spFleche*\liaXx},{\spFleche*\liaXy}) node[liaTexte,text=liaVec,anchor={\spNA+180}] {$\vv{\plaNormNom}$};
+    \fi
+    % étiquette C : direction la plus éloignée de la tige et de la normale (vers le haut comme vers la plaque)
+    \def\spCbest{135}\def\spCscore{-1}%
+    \foreach \c in {135,45,180,0,225,315,90,270}{%
+      \pgfmathsetmacro{\sc}{min(min(abs(mod(\c-\spTA+540,360)-180),ifthenelse(\spNA<900,abs(mod(\c-\spNA+540,360)-180),180)),
+         ifthenelse(\spNA<900,abs(mod(\c-\spNA+360,360)-180),180))}%
+      \ifdim\sc pt>\spCscore pt\relax\xdef\spCbest{\c}\xdef\spCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\spCbest+180}] at ($(\spCx,\spCy)+(\spCbest:{\spR+0.05})$) {C};
+  \fi}
+\newcommand{\SpherePlanEspace}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}\let\liaAxeNom\plaNormNom\liaAppliqueAxe\SpherePlanProj
+  \ifliaComplete\liaBasePersp{{\spA+0.75},0.45}\fi}}
+\newcommand{\SpherePlanPlan}[2][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \def\liaXx{0}\def\liaXy{1}\def\liaYx{0}\def\liaYy{0}\def\liaZx{1}\def\liaZy{0}\SpherePlanProj
+  \ifliaComplete\liaBasePlane{{\spA+0.25},-0.55}{\plaNomZ}{\plaNormNom}\fi}}
+\newcommand{\SchemaSpherePlan}[1][]{{\pgfkeys{/lia/normale=y}\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SpherePlanEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\spA,0)$)}] \SpherePlanPlan{cote}\end{scope}
+  \end{tikzpicture}}}
+
+% =====================================================================
+%  SPHÈRE-CYLINDRE (linéaire annulaire) de centre C et de direction (C, axe)
+%    pièce 2 : sphère de centre C et de rayon \scR ; tige issue du contour (projection exacte).
+%    pièce 1 : gouttière = demi-cylindre d'axe (C, axe), de rayon \scRc, ouvert vers +y local ; tige sous la gouttière.
+%    Repère LOCAL : x local = axe (clé axe=x|y|z, permutation circulaire : la gouttière s'ouvre vers l'axe suivant).
+%    Perspective : projection exacte, ordre du peintre (paroi vue de l'intérieur, sphère, paroi vue de l'extérieur).
+%    Symboles plans (2D seulement) :
+%      vue de côté (axe et y local dans la feuille) : rectangle, la sphère est tracée entière par-dessus ;
+%      vue de bout (axe perpendiculaire à la feuille) : demi-cercle sous la sphère + trait d'appui (convention 2D).
+%  Fonctions : \SphereCylindreEspace[clés], \SphereCylindrePlan[clés]{cote|bout}, \SchemaSphereCylindre[clés]
+%  Clé propre : tige sphere cylindre={tx,ty,tz} (repère local ; (1,1,0) par défaut). Clé soudure : sur la sphère (3D).
+% =====================================================================
+\newcommand{\scR}{0.22}     % rayon de la sphère
+\newcommand{\scRc}{0.25}    % rayon de la gouttière
+\newcommand{\scL}{0.55}     % demi-longueur de la gouttière
+\newcommand{\scTige}{0.45}  % tige de 2 (hors sphère)
+\newcommand{\scSup}{0.45}   % tige de 1 (sous la gouttière)
+\newcommand{\scBase}{0.36}  % demi-longueur du trait d'appui (vue de bout 2D)
+\newcommand{\scFleche}{0.35}% vecteur de l'axe, au-delà de la gouttière
+\pgfkeys{/lia/tige sphere cylindre/.code args={#1,#2,#3}{\def\scTa{#1}\def\scTb{#2}\def\scTc{#3}}, /lia/tige sphere cylindre={1,1,0}}
+% morceau de gouttière (angles a -> b, en degrés, dans [180,360]) : contour projeté, fond blanc
+\newcommand{\scMorceau}[2]{%
+  \draw[lia1,fill=white,line join=round]
+    plot[domain=#1:#2,samples=25,variable=\t] ({-\scL*\liaXx+\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{-\scL*\liaXy+\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy})
+    -- plot[domain=#2:#1,samples=25,variable=\t] ({\scL*\liaXx+\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{\scL*\liaXy+\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy}) -- cycle;}
+\newcommand{\scSphereTige}[1]{% #1 = 1 : soudure autorisée
+  \draw[lia2,fill=white] (0,0) circle (\scR);
+  \ifdim\scTN pt>0.03pt\relax
+    \draw[lia2] ({\scR*cos(\scTA)},{\scR*sin(\scTA)}) -- ++({\scTige*\scTX},{\scTige*\scTY});
+    \ifliaSoudure\ifnum#1=1 \sphSoudure{0}{0}{\scR}{\scTA}{liaDeux}\fi\fi
+  \fi}
+\newcommand{\scTigeUn}{\draw[lia1] \liaP{0}{-\scRc}{0} -- \liaP{0}{-\scRc-\scSup}{0};}
+\newcommand{\SphereCylindreProj}{%
+  \liaPrepare
+  \sphProj{\scTa}{\scTb}{\scTc}{scT}%
+  \pgfmathsetmacro{\scLx}{sqrt((\liaXx)^2+(\liaXy)^2)}%
+  \pgfmathsetmacro{\scMode}{ifthenelse(\scLx<\liaTolPlan,2,ifthenelse(abs(\liaVx)<\liaTolPlan && abs(\liaVy)<\liaTolPlan,1,0))}%   vue de côté : regard suivant z local
+  \ifnum\scMode=2      % vue de bout : symbole plan (demi-cercle, trait d'appui, tige)
+    \scTigeUn
+    \draw[lia1] \liaP{0}{-\scRc}{-\scBase} -- \liaP{0}{-\scRc}{\scBase};
+    \draw[lia1] plot[domain=180:360,samples=37,variable=\t] ({\scRc*sin(\t)*\liaYx+\scRc*cos(\t)*\liaZx},{\scRc*sin(\t)*\liaYy+\scRc*cos(\t)*\liaZy});
+    \scSphereTige{0}%
+  \else\ifnum\scMode=1 % vue de côté : symbole plan (rectangle, sphère entière par-dessus)
+    \scTigeUn
+    \draw[lia1,fill=white] \liaP{-\scL}{0}{0} -- \liaP{\scL}{0}{0} -- \liaP{\scL}{-\scRc}{0} -- \liaP{-\scL}{-\scRc}{0} -- cycle;
+    \scSphereTige{0}%
+  \else                % perspective exacte
+    % paroi tournée vers l'observateur (vue de l'extérieur) : angles où (0, sin t, cos t)·V > 0, intervalle centré sur phi
+    \pgfmathsetmacro{\scPhi}{mod(atan2(\liaVy,\liaVz)-90+720,360)+90}%
+    \pgfmathsetmacro{\scLo}{max(180,\scPhi-90)}\pgfmathsetmacro{\scHi}{min(360,\scPhi+90)}%
+    \pgfmathsetmacro{\scAvant}{ifthenelse(\scHi-\scLo>0.5,1,0)}%
+    \ifdim\liaVy pt<0pt\else\scTigeUn\fi
+    % paroi vue de l'intérieur (derrière la sphère)
+    \ifdim\scAvant pt>0pt\relax
+      \pgfmathsetmacro{\scBa}{ifthenelse(\scLo>180.5,180,\scHi)}\pgfmathsetmacro{\scBb}{ifthenelse(\scLo>180.5,\scLo,360)}%
+      \pgfmathsetmacro{\scArr}{ifthenelse(\scBb-\scBa>0.5,1,0)}%
+      \ifdim\scArr pt>0pt\relax\scMorceau{\scBa}{\scBb}\fi
+    \else\scMorceau{180}{360}\fi
+    \scSphereTige{1}%
+    \ifdim\scAvant pt>0pt\relax\scMorceau{\scLo}{\scHi}\fi
+    \ifdim\liaVy pt<0pt\relax\scTigeUn\fi
+    % la tige de 2 reste au premier plan (elle sort de la gouttière)
+    \ifdim\scTN pt>0.03pt\relax\draw[lia2] ({\scR*cos(\scTA)},{\scR*sin(\scTA)}) -- ++({\scTige*\scTX},{\scTige*\scTY});\fi
+  \fi\fi
+  \ifliaComplete\else
+    \fill[liaVec] (0,0) circle (1.3pt);
+    \def\scXA{999}%
+    \ifdim\scLx pt>0.03pt\relax
+      \pgfmathsetmacro{\scXA}{atan2(\liaXy,\liaXx)}%
+      \draw[liaVecteur] (0,0) -- \liaP{\scL+\scFleche}{0}{0} node[liaTexte,text=liaVec,anchor={\scXA+180}] {$\vv{\liaAxeNom}$};
+    \fi
+    % étiquette C : loin de la tige de 2, de l'axe (des deux côtés) et de la tige de 1
+    \pgfmathsetmacro{\scDA}{atan2(-\liaYy,-\liaYx)}%
+    \def\scCbest{135}\def\scCscore{-1}%
+    \foreach \c in {135,45,225,315,180,0,90,270}{%
+      \pgfmathsetmacro{\sc}{min(min(abs(mod(\c-\scTA+540,360)-180),abs(mod(\c-\scDA+540,360)-180)),
+        ifthenelse(\scXA<900,min(abs(mod(\c-\scXA+540,360)-180),abs(mod(\c-\scXA+360,360)-180)),180))}%
+      \ifdim\sc pt>\scCscore pt\relax\xdef\scCbest{\c}\xdef\scCscore{\sc}\fi}%
+    \node[liaTexte,text=liaVec,font=\sffamily\fontsize{9}{10}\selectfont,anchor={\scCbest+180}] at (\scCbest:{\scRc+0.06}) {C};
+  \fi}
+\newcommand{\SphereCylindreEspace}[1][]{{\liaReglages{#1}\liaAppliqueAxe\SphereCylindreProj
+  \ifliaComplete\liaBasePersp{{\scL+0.75},0.4}\fi}}
+\newcommand{\SphereCylindrePlan}[2][]{{\liaReglages{#1}%
+  \def\liaTmp{#2}\def\liaVueCote{cote}%
+  \ifx\liaTmp\liaVueCote\def\liaXx{1}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{0}\def\liaZy{0}%
+  \else\def\liaXx{0}\def\liaXy{0}\def\liaYx{0}\def\liaYy{1}\def\liaZx{1}\def\liaZy{0}\fi
+  \SphereCylindreProj
+  \ifliaComplete\ifx\liaTmp\liaVueCote\liaBasePlane{{\scL+0.25},-0.6}{x}{y}\else\liaBasePlane{{\scBase+0.2},-0.6}{z}{y}\fi\fi}}
+\newcommand{\SchemaSphereCylindre}[1][]{{\liaReglages{#1}%
+  \begin{tikzpicture}[baseline={(current bounding box.center)}]
+    \begin{scope}[local bounding box=liaV1] \SphereCylindreEspace \end{scope}
+    \begin{scope}[shift={($(liaV1.east)+(\liaGap+\scL,0)$)},local bounding box=liaV2] \SphereCylindrePlan{cote}\end{scope}
+    \begin{scope}[shift={($(liaV2.east)+(\liaGap+\scBase,0)$)}] \SphereCylindrePlan{bout}\end{scope}
   \end{tikzpicture}}}
 </script>
 <script>
@@ -1101,7 +1630,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
     // \PivotEspace : détection des deux cas plans à partir de la projection (l'aimantation rend les angles exacts)
     //   axe perpendiculaire à la feuille -> \PivotPlan{bout}, tourné pour que y garde sa direction, retourné si z s'inverse
     //   axe parallèle à la feuille       -> \PivotPlan{cote}, tourné suivant l'axe projeté, retourné si y passe de l'autre côté
-    const TOLP = 1e-3;
+    const TOLP = 0.03;   // même tolérance que \liaTolPlan dans la bibliothèque
     let mode = "persp", m = 1, r = 0;
     if (Math.hypot(v.Xx, v.Xy) < TOLP) {
       mode = "bout"; r = deg(Math.atan2(v.Yy, v.Yx)) - 90; m = (v.Zx * v.Yy - v.Zy * v.Yx) < 0 ? -1 : 1;
