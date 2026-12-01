@@ -199,7 +199,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
           </select>
         </div>
         <div class="row">
-          <label class="check"><input id="soud" type="checkbox" checked> Soudure (3D)</label>
+          <label class="check"><input id="soud" type="checkbox"> Soudure (3D)</label>
           <label class="check"><input id="dirs" type="checkbox" checked> Point A et vecteur <span class="vec" id="axeNom">x</span></label>
           <label class="check"><input id="triedre" type="checkbox" checked> Trièdre</label>
         </div>
@@ -536,7 +536,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
 %  \SchemaPivot[clés] : les trois vues côte à côte (perspective | côté | bout), pour le tableau des liaisons.
 %  Réglages : \liaReglages{<clés>} (pour la suite du groupe) ou en option des macros.
 %  Préréglages : tableau directions (cyan/orange, directions, perspective descendante) ;
-%                tableau bases (rouge/bleu, base complète, perspective montante, soudure).
+%                tableau bases (rouge/bleu, base complète, perspective montante, sans soudure ; ajouter soudure pour l'afficher).
 % =====================================================================
 % ---------- dimensions communes (cm) ----------
 \newcommand{\liaL}{0.95}       % longueur du boîtier / du cylindre (le long de l'axe)
@@ -603,7 +603,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   plan miroir/.is if=liaPlanMiroir,      % \PivotPlan : symbole retourné (vu depuis l'autre côté)
   plan rotation=0, plan miroir=false,             % secteur plein au pied de la tige de 2 (perspective seulement)
   tableau directions/.style={/lia/mode=directions,/lia/perspective=descendante,/lia/couleurs=cyan-orange,/lia/tige={0,1,-1},/lia/butee=auto,/lia/soudure=false},
-  tableau bases/.style={/lia/mode=complete,/lia/perspective=montante,/lia/couleurs=rouge-bleu,/lia/tige={0,1,-1},/lia/butee=auto,/lia/soudure=true},
+  tableau bases/.style={/lia/mode=complete,/lia/perspective=montante,/lia/couleurs=rouge-bleu,/lia/tige={0,1,-1},/lia/butee=auto,/lia/soudure=false},
 }
 \pgfkeys{/lia/tableau directions}
 \newcommand{\liaReglages}[1]{\pgfkeys{/lia/.cd,#1}}
@@ -919,7 +919,7 @@ button.on { background: var(--accent-soft); border-color: var(--accent); color: 
   };
   const S = 170;                // pixels par cm sur la feuille principale
   const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
-  const state = { az: 45, el: 35.26, ro: 0, zoom: 1, axe: "x", pal: "rouge-bleu", tige: [0, 1, 0], soud: true, dirs: true, triedre: true, snap: true };
+  const state = { az: 45, el: 35.26, ro: 0, zoom: 1, axe: "x", pal: "rouge-bleu", tige: [0, 1, 0], soud: false, dirs: true, triedre: true, snap: true };
   const $ = id => document.getElementById(id);
   const fmt = v => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
 
