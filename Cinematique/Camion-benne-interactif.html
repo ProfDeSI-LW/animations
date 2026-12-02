@@ -131,6 +131,7 @@ svg.hset{max-height:none!important}
 .fig.fs svg{width:100%;height:100%;max-height:none}
 .fig.fs #fsplay{display:inline-block}
 .fig.fs .hint{display:block}
+.opts .dim.trdim{grid-template-columns:auto minmax(0,1fr) 3.8em;margin:0 0 0 26px;font-size:.85rem}.opts .dim.trdim label{font-family:inherit;font-style:normal;color:var(--muted)}
 </style>
 
 <main>
@@ -412,6 +413,16 @@ svg.hset{max-height:none!important}
   dimsSetup([{id:"c",min:0,max:5,step:0.05,def:2.45,set:function(v){LC=v;}},{id:"t",min:0,max:5,step:0.05,def:3.2,set:function(v){LT=v;}},{id:"m",min:0,max:8,step:0.05,def:4.0,set:function(v){LMINs=v;}},{id:"M",min:0,max:8,step:0.05,def:6.0,set:function(v){LMAXs=v;}},{id:"n",min:500,max:50000,step:500,def:8000,int:true,keep:true,set:function(v){TRMAX=v;}}],camionAfter);
   camionAfter();
   bindNum(["al","la"]);
+
+  // ---- nombre maximal de points de la trace : réglable à la main, visible sous la case « trace », mémorisé sur l'appareil ----
+  (function(){var d=document.getElementById("d_n"),dv=document.getElementById("d_nv"),box=d.parentNode,tr=document.getElementById("oTr").parentNode;
+    d.step=100;d.min=100;d.value=8000;
+    var s=NaN;try{s=parseInt(localStorage.getItem("anim-trmax"),10);}catch(e){}
+    if(s>=100&&s<=50000){d.value=s;dv.textContent=String(s);TRMAX=s;}
+    d.addEventListener("input",function(){try{localStorage.setItem("anim-trmax",d.value);}catch(e){}});
+    document.getElementById("dreset").addEventListener("click",function(){try{localStorage.removeItem("anim-trmax");}catch(e){}});
+    box.querySelector("label").textContent="points max de la trace";box.classList.add("trdim");
+    tr.parentNode.insertBefore(box,tr.nextSibling);})();
   // plein écran (API native si disponible, sinon figure plaquée sur toute la fenêtre) + compteur de points de la trace
   (function(){var fg=document.querySelector(".fig"),fb=document.getElementById("fsb"),fp=document.getElementById("fsplay"),pl=document.getElementById("play"),pseudo=false;
     function isFs(){return fg.classList.contains("fs");}
