@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Spin Fly 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : figure orientable (papier quadrillé) + réglages à droite ou dessous. Une couleur par pièce. */
+:root{
+  --bg:#f3f5f8; --paper:#fbfcfd; --grid:#e3e8ef; --fg:#1b2430; --muted:#5b6676; --line:#cfd6e0; --accent:#2a55c9; --trace:#c26a00;
+  --c0:#1b2430; --c1:#d81e1e; --c2:#1636d8; --c3:#0d8a3a; --panel:#ffffff;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --paper:#171c24; --grid:#232a35; --fg:#e6ebf2; --muted:#9aa6b6; --line:#2f3745; --accent:#7ea0ff; --trace:#ffb454;
+  --c0:#dfe6ef; --c1:#ff5a5a; --c2:#7d93ff; --c3:#3ccf74; --panel:#1b212b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --paper:#171c24; --grid:#232a35; --fg:#e6ebf2; --muted:#9aa6b6; --line:#2f3745; --accent:#7ea0ff; --trace:#ffb454;
+  --c0:#dfe6ef; --c1:#ff5a5a; --c2:#7d93ff; --c3:#3ccf74; --panel:#1b212b; color-scheme:dark}
+html{font-size:calc(16px * var(--z,1))}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:.94rem;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 26px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:1.3rem;font-weight:600;margin:0 0 4px;text-wrap:balance}
+.intro{color:var(--muted);max-width:75ch;margin:0}
+.size{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.85rem}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 23rem;gap:14px;align-items:start}
+.wrap.below{grid-template-columns:minmax(0,1fr)}
+.wrap.below .panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));align-items:start}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.stage svg{display:block;width:100%;height:auto;max-height:82vh;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage svg.drag{cursor:grabbing}
+.stage.fs{position:fixed;inset:0;z-index:100;border-radius:0;border:0;display:flex}
+.stage.fs svg{width:100%;height:100%;max-height:none}
+.tools{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
+button{font:500 .82rem var(--sans);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.views{position:absolute;bottom:8px;left:8px;display:flex;gap:6px;align-items:center;z-index:2;font-size:.75rem;color:var(--muted)}
+.views i{font-family:Georgia,"Times New Roman",serif;font-size:1rem}
+#fsplay{display:none}.stage.fs #fsplay{display:inline-block}
+.hint{position:absolute;left:10px;top:12px;font-size:.75rem;color:var(--muted);pointer-events:none}
+.tcount{position:absolute;right:10px;bottom:8px;font-size:.75rem;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.group h2{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 2px}
+/* ligne de réglage : nom | − | curseur | + | 0 | valeur tapée */
+.row{display:grid;grid-template-columns:2.6em 1.9rem minmax(0,1fr) 1.9rem 1.9rem 5.2em;gap:4px;align-items:center}
+.row label{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.1rem}
+.row.v label{font-size:1rem;color:var(--muted)}
+.pt{position:relative;display:inline-block}.pt::after{content:"";position:absolute;left:55%;top:-.12em;width:.2em;height:.2em;border-radius:50%;background:currentColor;transform:translateX(-50%)}   /* point de dérivée */
+.row button{padding:0;height:1.9rem;width:1.9rem;font-size:1rem;line-height:1}
+.row input[type=range]{width:100%;min-width:0;accent-color:var(--accent)}
+.row .val{display:flex;align-items:center;gap:2px;min-width:0}
+.row .val input{font:500 .82rem var(--mono);width:100%;min-width:0;box-sizing:border-box;padding:3px 4px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
+.row .val i{font-style:normal;font-size:.72rem;color:var(--muted)}
+.cap{font-size:.78rem;color:var(--muted);margin:-2px 0 4px}
+.p1{color:var(--c1)}.p2{color:var(--c2)}.p3{color:var(--c3)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.checks{display:flex;flex-direction:column;gap:5px;font-size:.9rem}
+.checks label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.checks input{accent-color:var(--accent)}
+details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
+.dim{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;margin-top:6px;font-size:.86rem}
+.dim input{width:100%;min-width:0;accent-color:var(--accent)}
+.dim output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.read{font-size:.86rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.read .num{font-family:var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+.legend{font-size:.84rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.note{max-width:78ch;color:var(--muted);font-size:.84rem;margin-top:14px}
+/* téléphone / tablette : figure collée en haut, boutons plus grands */
+@media (max-width:780px),(hover:none) and (pointer:coarse){
+  .intro{display:none}h1{font-size:1.1rem}
+  .stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+  .stage svg{max-height:46vh}.hint{display:none}.views span{display:none}.tcount{display:none}
+  .row{grid-template-columns:2.4em 2.4rem minmax(0,1fr) 2.4rem 2.4rem 5.4em}
+  .row button{height:2.4rem;width:2.4rem}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="top">
+  <div>
+    <h1>Manège Spin Fly : schéma cinématique 3D</h1>
+    <p class="intro">Trois liaisons pivot en série, d'axes concourants en B : 0–1 d'axe (O, <i>z</i>₀), 1–2 d'axe (B, <i>x</i>₁), 2–3 d'axe (B, <i>z</i>₂), avec <i>OB</i> = <i>b z</i>₀ et <i>BD</i> = <i>c x</i>₃. Glissez la figure pour tourner la vue ; réglez ψ, θ, φ et leurs vitesses, puis lancez le mouvement.</p>
+  </div>
+  <div class="size" role="group" aria-label="Taille de l'affichage">
+    <button type="button" id="lay">Réglages sous la figure</button>
+    Taille <button type="button" id="zm" aria-label="Réduire l'affichage">A−</button><button type="button" id="zp" aria-label="Agrandir l'affichage">A+</button><button type="button" id="za">auto</button>
+  </div>
+</div>
+
+<div class="wrap" id="wrap">
+  <div class="stage" id="stage">
+    <svg id="svg" viewBox="0 0 900 700" role="img" aria-label="Schéma cinématique 3D du manège Spin Fly">
+      <defs><pattern id="hach" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--c0)" stroke-width="1.3"/></pattern></defs>
+      <g id="scene"></g>
+    </svg>
+    <div class="views" role="group" aria-label="Regarder suivant">
+      <span>Regarder suivant</span>
+      <button type="button" data-v="x" title="Regarder suivant x₀ (x₀ vers l'observateur)"><i>x</i>₀</button>
+      <button type="button" data-v="y" title="Regarder suivant y₀ (y₀ vers l'observateur)"><i>y</i>₀</button>
+      <button type="button" data-v="z" title="Regarder suivant z₀ (de dessus)"><i>z</i>₀</button>
+      <button type="button" data-v="3d" title="Revenir à la vue en perspective initiale">3D</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="zin" aria-label="Zoom avant">+</button>
+      <button type="button" id="zout" aria-label="Zoom arrière">−</button>
+      <button type="button" id="z1" title="Cadrage initial">1:1</button>
+      <button type="button" id="fsplay">Lancer</button>
+      <button type="button" id="fs">Plein écran</button>
+    </div>
+    <div class="hint">Glisser : tourner la vue · molette ou deux doigts : zoom · zoomé, deux doigts : déplacer</div>
+    <div class="tcount" id="tcount"></div>
+  </div>
+
+  <div class="panel">
+    <div class="group">
+      <h2>Paramètres et vitesses</h2>
+      <div id="rowsAng"></div>
+      <div class="btns"><button type="button" class="main" id="play">Lancer</button><button type="button" id="rst">Valeurs de la figure</button><button type="button" id="zero">Tout remettre à zéro</button></div>
+    </div>
+    <div class="group">
+      <h2>Point de vue</h2>
+      <div id="rowsVue"></div>
+      <div class="btns"><button type="button" id="vIni">Vue initiale</button><button type="button" id="vX">Suivant x₀</button><button type="button" id="vY">Suivant y₀</button><button type="button" id="vZ">De dessus</button></div>
+    </div>
+    <div class="group">
+      <h2>Affichage</h2>
+      <div class="checks">
+        <label><input type="checkbox" id="cBases" checked> Bases (pointillés)</label>
+        <label><input type="checkbox" id="cAngles" checked> Angles ψ, θ, φ</label>
+        <label><input type="checkbox" id="cNums" checked> Numéros des pièces</label>
+        <label><input type="checkbox" id="cTrace" checked> Laisser la trace de D (dans 0)</label>
+        <label><input type="checkbox" id="cCercle"> Trajectoire de D dans 2</label>
+      </div>
+      <div class="btns"><button type="button" id="clr">Effacer la trace</button></div>
+      <details><summary>Dimensions</summary>
+        <div class="dim"><label for="dB">b = OB</label><input type="range" id="dB" min="1.5" max="4.5" step="0.05"><output id="dBv"></output></div>
+        <div class="dim"><label for="dC">c = BD</label><input type="range" id="dC" min="0.5" max="2.5" step="0.05"><output id="dCv"></output></div>
+        <div class="dim"><label for="dN">trace (points)</label><input type="range" id="dN" min="500" max="20000" step="500"><output id="dNv"></output></div>
+      </details>
+    </div>
+    <div class="group read">
+      <div><b>Ω</b>₃/₀ = ψ̇ z₀ + θ̇ x₁ + φ̇ z₂, dans R₀ (rad/s) :</div>
+      <div class="num" id="omega"></div>
+    </div>
+    <div class="group legend">
+      <span><span class="sw" style="background:var(--c0)"></span><b>0</b> estrade (bâti)</span>
+      <span><span class="sw" style="background:var(--c1)"></span><b>1</b> plateau, pivot d'axe (O, z₀) avec 0</span>
+      <span><span class="sw" style="background:var(--c2)"></span><b>2</b> bras, pivot d'axe (B, x₁) avec 1</span>
+      <span><span class="sw" style="background:var(--c3)"></span><b>3</b> disque, pivot d'axe (B, z₂) avec 2</span>
+    </div>
+  </div>
+</div>
+<p class="note">Conventions : pièces en traits continus, une couleur par pièce ; directions de base en pointillés, de la couleur de leur base ; axes des pivots en traits mixtes. Pivots en perspective exacte : boîtier cylindrique, arbre caché à l'intérieur (visible seulement vu de profil), arrêts de part et d'autre de la longueur du diamètre. Pas de transparence : ordre du peintre. B est l'intersection des trois axes : c'est un point fixe de 3 dans son mouvement par rapport à 0, et la trace de D est sur la sphère de centre B et de rayon c.</p>
+
+<script>
+(() => {
+  // ---------- dimensions (unités du dessin) ----------
+  const G = { b: 3, c: 1.6, R: 0.205, L: 0.95, jeu: 0.24, h01: 1.25, d12: 1.3, d23: 0.9, bras2: 0.45 };
+  const rad = d => d * Math.PI / 180;
+  const add = (...v) => v.reduce((s, a) => [s[0] + a[0], s[1] + a[1], s[2] + a[2]], [0, 0, 0]);
+  const mul = (k, a) => [k * a[0], k * a[1], k * a[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = a => Math.hypot(a[0], a[1], a[2]);
+  const unit = a => mul(1 / (nrm(a) || 1), a);
+
+  const FIG = { psi: 40, the: 30, phi: 50 }, VIT = { psi: 20, the: 0, phi: 90 }, INI = { az: -35, el: 20, ro: 0 };
+  const st = Object.assign({}, FIG, { vpsi: VIT.psi, vthe: VIT.the, vphi: VIT.phi }, INI, { bases: true, angles: true, nums: true, trace: true, cercle: false });
+  let trace = [], TRMAX = 8000, playing = false;
+
+  // ---------- bases : 1 = rot(ψ, z0), 2 = rot(θ, x1), 3 = rot(φ, z2) ----------
+  function bases() {
+    const p = rad(st.psi), t = rad(st.the), f = rad(st.phi), z0 = [0, 0, 1];
+    const x1 = [Math.cos(p), Math.sin(p), 0], y1 = [-Math.sin(p), Math.cos(p), 0];
+    const y2 = add(mul(Math.cos(t), y1), mul(Math.sin(t), z0)), z2 = add(mul(-Math.sin(t), y1), mul(Math.cos(t), z0));
+    const x3 = add(mul(Math.cos(f), x1), mul(Math.sin(f), y2)), y3 = add(mul(-Math.sin(f), x1), mul(Math.cos(f), y2));
+    return { x0: [1, 0, 0], y0: [0, 1, 0], z0, x1, y1, z1: z0, x2: x1, y2, z2, x3, y3, z3: z2 };
+  }
+  // ---------- vue : d vers l'observateur ; r, u axes de l'écran ; roulis autour de d ----------
+  let V;
+  function vue() {
+    const a = rad(st.az), e = rad(st.el), q = rad(st.ro);
+    const d = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
+    const r = [-Math.sin(a), Math.cos(a), 0], u = [-Math.sin(e) * Math.cos(a), -Math.sin(e) * Math.sin(a), Math.cos(e)];
+    return { d, r: add(mul(Math.cos(q), r), mul(Math.sin(q), u)), u: add(mul(-Math.sin(q), r), mul(Math.cos(q), u)) };
+  }
+  const CX = 450, CY = 360, S = 92;
+  const P = p => { const q = [p[0], p[1], p[2] - G.b * 0.77]; return [CX + S * dot(q, V.r), CY - S * dot(q, V.u)]; };
+  const depth = p => dot(p, V.d);
+  const f2 = x => x.toFixed(1), col = i => `var(--c${i})`, SW = 3;
+
+  // ---------- briques SVG ----------
+  const line = (a, b, c, w = SW, dash = "", cap = "round") => `<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" style="stroke:${c}" stroke-width="${w}" stroke-linecap="${cap}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+  const path = (pts, c, fill, w = SW, close = true, extra = "") => `<path d="${pts.map((p, i) => (i ? "L" : "M") + f2(p[0]) + " " + f2(p[1])).join(" ")}${close ? " Z" : ""}" style="stroke:${c || "none"};fill:${fill || "none"}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${extra}/>`;
+  function fleche(a, b, c, dash = "6 5", w = 1.8) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, L = 11, W = 4.5, m = [b[0] - ux * L, b[1] - uy * L];
+    return line(a, m, c, w, dash) + path([b, [m[0] - uy * W, m[1] + ux * W], [m[0] + uy * W, m[1] - ux * W]], null, c, 0);
+  }
+  // nom de vecteur : chaque vecteur a sa flèche au-dessus de son nom complet (comme \vv{x_1}) ; parts = [[lettre, indice, couleur]…] séparés par « = »
+  function nomVec(p, parts, anchor) {
+    const W = [], items = [];
+    let x = 0;
+    for (const q of parts) { const w = q === "=" ? 16 : 11 + 8 * q[1].length; items.push({ q, x, w }); x += w; }
+    const x0 = p[0] - (anchor === "end" ? x : anchor === "middle" ? x / 2 : 0), y = p[1];
+    let o = "";
+    for (const it of items) {
+      const X = x0 + it.x;
+      if (it.q === "=") { o += `<text x="${f2(X + 8)}" y="${f2(y)}" style="fill:var(--fg)" font-family="Georgia,serif" font-size="17" text-anchor="middle" dominant-baseline="middle">=</text>`; continue; }
+      const [l, i, c] = it.q;
+      o += `<g style="fill:${c};stroke:none"><text x="${f2(X)}" y="${f2(y)}" font-family="Georgia,'Times New Roman',serif" font-size="20" dominant-baseline="middle"><tspan font-style="italic">${l}</tspan><tspan font-size="13" dy="5">${i}</tspan></text>`
+        + `<line x1="${f2(X)}" y1="${f2(y - 15)}" x2="${f2(X + it.w - 3)}" y2="${f2(y - 15)}" style="stroke:${c}" stroke-width="1.3"/><path d="M${f2(X + it.w)} ${f2(y - 15)} L${f2(X + it.w - 6)} ${f2(y - 18)} L${f2(X + it.w - 6)} ${f2(y - 12)} Z"/></g>`;
+    }
+    return o;
+  }
+  const texte = (p, s, c, size = 17, family = "var(--sans)", anchor = "middle", style = "") => `<text x="${f2(p[0])}" y="${f2(p[1])}" style="fill:${c}${style}" font-family="${family}" font-size="${size}" text-anchor="${anchor}" dominant-baseline="middle">${s}</text>`;
+  function enveloppe(pts) {
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+
+  // ---------- scène : primitives triées par profondeur (ordre du peintre) ----------
+  function scene() {
+    const B = bases(), Bp = mul(G.b, B.z0), D = add(Bp, mul(G.c, B.x3)), prims = [];
+    const seg = (a, b, i) => {
+      const ab = add(b, mul(-1, a)), n = Math.max(1, Math.ceil(nrm(ab) / 0.06));
+      for (let k = 0; k < n; k++) { const p = add(a, mul(k / n, ab)), q = add(a, mul((k + 1) / n, ab)); prims.push({ t: "s", a: p, b: q, c: col(i), z: depth(add(mul(0.5, p), mul(0.5, q))) }); }
+    };
+    // pivot : boîtier (pièce i) + arbre (pièce j) le long de l'axe u, de s1 à s2 (abscisses depuis C), avec arrêts
+    const pivot = (C, u, i, j, s1, s2) => {
+      const h = G.L / 2, e = h + G.jeu;
+      if (s1 < -h) seg(add(C, mul(s1, u)), add(C, mul(-h, u)), j);
+      if (s2 > h) seg(add(C, mul(h, u)), add(C, mul(s2, u)), j);
+      prims.push({ t: "c", C, u, c: col(i), ca: col(j), z: depth(C) });
+      // arrêts : longueur = diamètre du cylindre, direction u × v (grand axe apparent d'une rondelle) ; absents si l'axe est vu de bout
+      const w = cross(u, V.d);
+      if (nrm(w) > 0.03) { const b = mul(G.R, unit(w)); for (const s of [-e, e]) { const M = add(C, mul(s, u)); prims.push({ t: "s", a: add(M, mul(-1, b)), b: add(M, b), c: col(j), z: depth(M) + 1e-4, cap: "round" }); } }
+    };
+    const C01 = mul(G.h01, B.z0), C12 = add(Bp, mul(-G.d12, B.x1)), C23 = add(Bp, mul(G.d23, B.z2));
+    pivot(C01, B.z0, 1, 0, -G.h01, 0.95);                                       // 0–1 : arbre 0 (depuis le sol), boîtier 1
+    seg(add(C01, mul(-G.R, B.x1)), add(C01, mul(-G.d12, B.x1)), 1);              // 1 : du boîtier 0–1 au boîtier 1–2
+    seg(add(C01, mul(-G.d12, B.x1)), add(C12, mul(-G.R, B.z0)), 1);
+    pivot(C12, B.x1, 1, 2, -0.95, G.d12 - G.bras2);                             // 1–2 : boîtier 1, arbre 2 suivant x1
+    const E = add(Bp, mul(-G.bras2, B.x2));                                      // 2 : bras jusqu'au boîtier 2–3
+    seg(E, add(E, mul(G.d23, B.z2)), 2); seg(add(E, mul(G.d23, B.z2)), add(C23, mul(-G.R, B.x2)), 2);
+    pivot(C23, B.z2, 2, 3, -G.d23, 0.95);                                       // 2–3 : boîtier 2, arbre 3 suivant z2 (depuis B)
+    seg(Bp, D, 3);                                                               // 3 : bras BD
+    return { B, Bp, D, prims };
+  }
+  function dessinCyl(p) {
+    const u = unit(p.u), e1 = unit(Math.abs(u[2]) < 0.9 ? cross(u, [0, 0, 1]) : cross(u, [1, 0, 0])), e2 = cross(u, e1);
+    const ell = s => { const a = []; for (let k = 0; k < 48; k++) { const t = 2 * Math.PI * k / 48; a.push(P(add(p.C, mul(s * G.L / 2, u), mul(G.R * Math.cos(t), e1), mul(G.R * Math.sin(t), e2)))); } return a; };
+    const sv = dot(u, V.d);
+    let o = path(enveloppe(ell(1).concat(ell(-1))), p.c, "var(--paper)");
+    if (Math.abs(sv) < 0.03) o += line(P(add(p.C, mul(-G.L / 2, u))), P(add(p.C, mul(G.L / 2, u))), p.ca);   // vu de profil : l'arbre traverse
+    else o += path(ell(sv >= 0 ? 1 : -1), p.c, "var(--paper)");
+    return o;
+  }
+
+  function render() {
+    V = vue();
+    const sc = scene(), { B, Bp, D } = sc;
+    let o = path([[-0.75, -0.75, 0], [0.75, -0.75, 0], [0.75, 0.75, 0], [-0.75, 0.75, 0]].map(P), col(0), "url(#hach)", 2);   // sol (bâti 0)
+    if (st.trace && trace.length > 1) o += path(trace.map(P), "var(--trace)", null, 1.6, false, ' opacity="0.95"');
+    sc.prims.sort((a, b) => a.z - b.z);
+    for (const p of sc.prims) {
+      if (p.t === "c") { o += dessinCyl(p); continue; }
+      const a = P(p.a), q = P(p.b), dx = q[0] - a[0], dy = q[1] - a[1], n = Math.hypot(dx, dy) || 1, e = p.cap ? 0 : 0.6 / n;
+      o += line([a[0] - e * dx, a[1] - e * dy], [q[0] + e * dx, q[1] + e * dy], p.c, SW, "", p.cap || "butt");
+    }
+    if (st.cercle) { const pts = []; for (let i = 0; i < 72; i++) { const t = 2 * Math.PI * i / 72; pts.push(P(add(Bp, mul(G.c * Math.cos(t), B.x2), mul(G.c * Math.sin(t), B.y2)))); } o += path(pts, col(3), null, 1.4, true, ' stroke-dasharray="2 5"'); }
+    if (st.bases) {
+      const L = 1.1;
+      const vec = (A, v, parts) => { const a = P(A), b = P(add(A, mul(L, v))), dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+        return fleche(a, b, parts[0][2]) + (n > 8 ? nomVec([b[0] + 14 * dx / n, b[1] + 14 * dy / n + 5], parts, dx / n > 0.3 ? "start" : dx / n < -0.3 ? "end" : "middle") : ""); };
+      o += line(P([0, 0, -0.2]), P(add(Bp, mul(1.5, B.z0))), col(0), 1.2, "10 4 2 4");
+      o += line(P(add(Bp, mul(-2.4, B.x1))), P(add(Bp, mul(1.0, B.x1))), col(1), 1.2, "10 4 2 4");
+      o += line(P(add(Bp, mul(-0.6, B.z2))), P(add(Bp, mul(2.2, B.z2))), col(2), 1.2, "10 4 2 4");
+      const O = [0, 0, 0];
+      o += vec(O, B.x0, [["x", "0", col(0)]]) + vec(O, B.y0, [["y", "0", col(0)]]) + vec(O, B.x1, [["x", "1", col(1)]]) + vec(O, B.y1, [["y", "1", col(1)]]);
+      o += vec(add(Bp, mul(1.5, B.z0)), B.z0, [["z", "0", col(0)], "=", ["z", "1", col(1)]]);
+      o += vec(Bp, B.y1, [["y", "1", col(1)]]) + vec(Bp, B.y2, [["y", "2", col(2)]]) + vec(Bp, B.x3, [["x", "3", col(3)]]) + vec(Bp, B.y3, [["y", "3", col(3)]]);
+      o += vec(add(Bp, mul(1.0, B.x1)), B.x1, [["x", "1", col(1)], "=", ["x", "2", col(2)]]);
+      o += vec(add(Bp, mul(2.2, B.z2)), B.z2, [["z", "2", col(2)], "=", ["z", "3", col(3)]]);
+    }
+    if (st.angles) {
+      const arc = (A, a, b, ang, r, ci, nom) => {
+        const n = 30, pts = [A]; if (Math.abs(ang) < 1) return "";
+        for (let i = 0; i <= n; i++) { const t = rad(ang) * i / n; pts.push(P(add(A, mul(r * Math.cos(t), a), mul(r * Math.sin(t), b)))); }
+        const c = P(A), arcP = pts.slice(1), m = rad(ang) / 2, lp = P(add(A, mul(r + 0.25, add(mul(Math.cos(m), a), mul(Math.sin(m), b)))));
+        const q = arcP[n], q2 = arcP[n - 2], dx = q[0] - q2[0], dy = q[1] - q2[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+        return path([c].concat(arcP), null, col(ci), 0, true, ' fill-opacity="0.16"') + path(arcP, col(ci), null, 2, false)
+          + path([q, [q[0] - 10 * ux - 4 * uy, q[1] - 10 * uy + 4 * ux], [q[0] - 10 * ux + 4 * uy, q[1] - 10 * uy - 4 * ux]], null, col(ci), 0)
+          + texte(lp, nom, col(ci), 21, "Georgia,'Times New Roman',serif", "middle", ";font-style:italic");
+      };
+      o += arc([0, 0, 0], B.x0, B.y0, st.psi, 0.75, 1, "ψ") + arc(Bp, B.y1, B.z1, st.the, 0.7, 2, "θ") + arc(Bp, B.x2, B.y2, st.phi, 0.55, 3, "φ");
+    }
+    const pt = (A, nom, c, dx, dy) => { const p = P(A); return `<circle cx="${f2(p[0])}" cy="${f2(p[1])}" r="5" style="fill:${c}"/>` + texte([p[0] + dx, p[1] + dy], nom, c, 18, "var(--sans)", dx < 0 ? "end" : "start", ";font-weight:500"); };
+    o += pt([0, 0, 0], "O", col(0), 10, 14) + pt(Bp, "B", col(0), -10, -14) + pt(D, "D", col(3), 10, -12);
+    if (st.nums) {
+      const num = (A, n, i) => { const p = P(A); return `<circle cx="${f2(p[0])}" cy="${f2(p[1])}" r="11" style="fill:var(--paper);stroke:${col(i)}" stroke-width="1.6"/>` + texte([p[0], p[1] + 1], n, col(i), 14, "var(--sans)", "middle", ";font-weight:600"); };
+      o += num([0.95, -0.95, 0], "0", 0) + num(add(mul(G.h01 + 0.9, B.z0), mul(-G.d12 - 0.35, B.x1)), "1", 1)
+        + num(add(Bp, mul(-G.bras2 - 0.35, B.x2), mul(G.d23 * 0.5, B.z2)), "2", 2) + num(add(Bp, mul(G.c * 0.55, B.x3), mul(-0.35, B.y3)), "3", 3);
+    }
+    document.getElementById("scene").innerHTML = o;
+    // Ω3/0 dans R0
+    const w = add(mul(rad(st.vpsi), B.z0), mul(rad(st.vthe), B.x1), mul(rad(st.vphi), B.z2)), fm = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(2).replace("-", "−").replace(".", ",");
+    $("omega").textContent = `(${fm(w[0])} ; ${fm(w[1])} ; ${fm(w[2])})   ‖Ω‖ = ${fm(nrm(w))}`;
+    $("tcount").textContent = st.trace ? `Trace : ${trace.length} / ${TRMAX} points` : "";
+    sync();
+  }
+  function pushTrace() {
+    if (!st.trace) return;
+    const B = bases(), D = add(mul(G.b, B.z0), mul(G.c, B.x3)), l = trace[trace.length - 1];
+    if (!l || nrm(add(D, mul(-1, l))) > 0.012) { trace.push(D); if (trace.length > TRMAX) trace.shift(); }
+  }
+
+  // ---------- lignes de réglage : nom | − | curseur | + | 0 | valeur tapée ----------
+  const $ = id => document.getElementById(id);
+  const norm = v => ((v + 180) % 360 + 360) % 360 - 180;
+  const ROWS = [
+    { k: "psi", nom: "ψ", cls: "p1", min: -180, max: 180, step: 1, u: "°", cap: "plateau 1 / estrade 0, axe z₀", box: "rowsAng", ang: true },
+    { k: "vpsi", nom: '<span class="pt">ψ</span>', min: -180, max: 180, step: 5, u: "°/s", v: true, box: "rowsAng" },
+    { k: "the", nom: "θ", cls: "p2", min: -180, max: 180, step: 1, u: "°", cap: "bras 2 / plateau 1, axe x₁", box: "rowsAng", ang: true },
+    { k: "vthe", nom: '<span class="pt">θ</span>', min: -180, max: 180, step: 5, u: "°/s", v: true, box: "rowsAng" },
+    { k: "phi", nom: "φ", cls: "p3", min: -180, max: 180, step: 1, u: "°", cap: "disque 3 / bras 2, axe z₂", box: "rowsAng", ang: true },
+    { k: "vphi", nom: '<span class="pt">φ</span>', min: -180, max: 180, step: 5, u: "°/s", v: true, box: "rowsAng" },
+    { k: "az", nom: "az", min: -180, max: 180, step: 1, u: "°", box: "rowsVue", ang: true },
+    { k: "el", nom: "él", min: -90, max: 90, step: 1, u: "°", box: "rowsVue" },
+    { k: "ro", nom: "rl", min: -180, max: 180, step: 1, u: "°", box: "rowsVue", ang: true }
+  ];
+  const fmtV = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+  for (const r of ROWS) {
+    const d = document.createElement("div"); d.className = "row" + (r.v ? " v" : "");
+    d.innerHTML = `<label for="r_${r.k}" class="${r.cls || ""}">${r.nom}</label><button type="button" data-d="-1" aria-label="Diminuer">−</button>`
+      + `<input type="range" id="r_${r.k}" min="${r.min}" max="${r.max}" step="${r.step}"><button type="button" data-d="1" aria-label="Augmenter">+</button>`
+      + `<button type="button" data-d="0" aria-label="Remettre à zéro">0</button><span class="val"><input type="text" id="n_${r.k}" inputmode="decimal" aria-label="Valeur exacte"><i>${r.u}</i></span>`;
+    $(r.box).appendChild(d);
+    if (r.cap) { const c = document.createElement("div"); c.className = "cap"; c.textContent = r.cap; $(r.box).insertBefore(c, d.nextSibling); }
+    const set = v => { st[r.k] = r.ang ? norm(v) : Math.max(r.v ? -1e6 : r.min, Math.min(r.v ? 1e6 : r.max, v)); if (["psi", "the", "phi"].includes(r.k)) pushTrace(); render(); };
+    d.querySelector("input[type=range]").addEventListener("input", e => set(+e.target.value));
+    d.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { const s = +b.dataset.d; set(s === 0 ? 0 : st[r.k] + s * r.step); }));
+    const n = d.querySelector("input[type=text]");
+    n.addEventListener("change", () => { const v = parseFloat(n.value.replace(",", ".")); if (Number.isFinite(v)) set(v); else render(); });   // toute valeur tapée est acceptée
+    n.addEventListener("keydown", e => { if (e.key === "Enter") n.blur(); });
+  }
+  function sync() { for (const r of ROWS) { $("r_" + r.k).value = st[r.k]; const n = $("n_" + r.k); if (document.activeElement !== n) n.value = fmtV(st[r.k]); } }
+
+  // ---------- lecture ----------
+  let last = 0, raf = null;
+  function setPlay(on) { playing = on; for (const b of [$("play"), $("fsplay")]) b.textContent = on ? "Pause" : "Lancer"; $("play").classList.toggle("main", !on); if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+  function loop(ts) { const dt = Math.min(0.05, (ts - last) / 1000); last = ts; if (!playing) { raf = null; return; }
+    st.psi = norm(st.psi + st.vpsi * dt); st.the = norm(st.the + st.vthe * dt); st.phi = norm(st.phi + st.vphi * dt); pushTrace(); render(); raf = requestAnimationFrame(loop); }
+  $("play").onclick = () => setPlay(!playing); $("fsplay").onclick = () => setPlay(!playing);
+  $("rst").onclick = () => { setPlay(false); Object.assign(st, FIG); trace = []; pushTrace(); render(); };
+  $("zero").onclick = () => { setPlay(false); Object.assign(st, { psi: 0, the: 0, phi: 0, vpsi: 0, vthe: 0, vphi: 0 }, INI); trace = []; pushTrace(); render(); };
+  $("clr").onclick = () => { trace = []; pushTrace(); render(); };
+
+  // ---------- affichage ----------
+  const chk = (id, k) => $(id).addEventListener("change", e => { st[k] = e.target.checked; if (k === "trace") pushTrace(); render(); });
+  chk("cBases", "bases"); chk("cAngles", "angles"); chk("cNums", "nums"); chk("cTrace", "trace"); chk("cCercle", "cercle");
+  const vueA = (az, el, ro) => { Object.assign(st, { az, el, ro }); render(); };
+  $("vIni").onclick = () => vueA(INI.az, INI.el, INI.ro); $("vX").onclick = () => vueA(0, 0, 0); $("vY").onclick = () => vueA(90, 0, 0); $("vZ").onclick = () => vueA(0, 90, 90);
+  // boutons sur la figure : regarder suivant x0, y0 ou z0 (la direction pointe vers l'observateur), ou revenir à la 3D
+  const VUES = { x: [0, 0, 0], y: [90, 0, 0], z: [0, 90, 90], "3d": [INI.az, INI.el, INI.ro] };
+  document.querySelectorAll(".views [data-v]").forEach(b => b.onclick = () => vueA(...VUES[b.dataset.v]));
+  const dim = (id, get, setv, fmt) => { const i = $(id), o = $(id + "v"); i.value = get(); o.textContent = fmt(get()); i.addEventListener("input", () => { setv(+i.value); o.textContent = fmt(+i.value); render(); }); };
+  dim("dB", () => G.b, v => { G.b = v; trace = []; pushTrace(); }, v => v.toFixed(2).replace(".", ","));
+  dim("dC", () => G.c, v => { G.c = v; trace = []; pushTrace(); }, v => v.toFixed(2).replace(".", ","));
+  dim("dN", () => TRMAX, v => { TRMAX = v; while (trace.length > TRMAX) trace.shift(); }, v => String(v));
+
+  // ---------- vue : un doigt / la souris tournent la vue ; molette et deux doigts zooment (et déplacent quand c'est zoomé) ----------
+  const svg = $("svg"), VB0 = { x: 0, y: 0, w: 900, h: 700 }; let VB = Object.assign({}, VB0);
+  const applyVB = () => svg.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
+  const clampVB = () => { VB.w = Math.min(VB0.w * 2, Math.max(VB0.w / 8, VB.w)); VB.h = VB.w * VB0.h / VB0.w; };
+  const zoomAt = (f, cx = 0.5, cy = 0.5) => { const nx = VB.x + VB.w * cx, ny = VB.y + VB.h * cy; VB.w /= f; clampVB(); VB.x = nx - VB.w * cx; VB.y = ny - VB.h * cy; applyVB(); };
+  const rel = (x, y) => { const r = svg.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; };
+  const ptrs = {};
+  svg.addEventListener("pointerdown", e => { ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { svg.setPointerCapture(e.pointerId); } catch (x) {} svg.classList.add("drag"); });
+  svg.addEventListener("pointermove", e => {
+    const o = ptrs[e.pointerId]; if (!o) return;
+    const ids = Object.keys(ptrs);
+    if (ids.length === 2) {   // deux doigts : zoom + déplacement
+      const q = ptrs[ids[0] == e.pointerId ? ids[1] : ids[0]], d0 = Math.hypot(o.x - q.x, o.y - q.y), d1 = Math.hypot(e.clientX - q.x, e.clientY - q.y), r = svg.getBoundingClientRect();
+      if (d0 > 5 && d1 > 5) { const c = rel((e.clientX + q.x) / 2, (e.clientY + q.y) / 2); zoomAt(d1 / d0, c[0], c[1]); }
+      VB.x -= (e.clientX - o.x) / 2 * VB.w / r.width; VB.y -= (e.clientY - o.y) / 2 * VB.h / r.height; applyVB();
+    } else {                  // un doigt : rotation de la vue
+      st.az = norm(st.az - (e.clientX - o.x) * 0.45); st.el = Math.max(-90, Math.min(90, st.el + (e.clientY - o.y) * 0.45)); render();
+    }
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+  });
+  const endP = e => { delete ptrs[e.pointerId]; if (!Object.keys(ptrs).length) svg.classList.remove("drag"); };
+  svg.addEventListener("pointerup", endP); svg.addEventListener("pointercancel", endP);
+  svg.addEventListener("wheel", e => { e.preventDefault(); const c = rel(e.clientX, e.clientY); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, c[0], c[1]); }, { passive: false });
+  $("zin").onclick = () => zoomAt(1.3); $("zout").onclick = () => zoomAt(1 / 1.3); $("z1").onclick = () => { VB = Object.assign({}, VB0); applyVB(); };
+
+  // ---------- plein écran (API native, sinon figure plaquée sur la fenêtre) ----------
+  const stage = $("stage");
+  const setFs = on => { stage.classList.toggle("fs", on); $("fs").textContent = on ? "Quitter" : "Plein écran"; document.body.style.overflow = on ? "hidden" : ""; };
+  $("fs").onclick = () => {
+    if (stage.classList.contains("fs")) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFs(false); return; }
+    setFs(true); if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+  };
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && stage.classList.contains("fs")) setFs(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && stage.classList.contains("fs")) setFs(false); });
+
+  // ---------- disposition et taille de l'affichage (mémorisées pour ce navigateur) ----------
+  const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const setLay = below => { $("wrap").classList.toggle("below", below); $("lay").textContent = below ? "Réglages à droite" : "Réglages sous la figure"; store("anim-layout", below ? "1" : "0"); };
+  setLay(load("anim-layout") === "1"); $("lay").onclick = () => setLay(!$("wrap").classList.contains("below"));
+  let Z = parseFloat(load("spinfly-zoom")) || 1;
+  const setZ = (z, keep = true) => { Z = Math.max(0.8, Math.min(2, z)); document.documentElement.style.setProperty("--z", Z.toFixed(2)); if (keep) store("spinfly-zoom", String(Z)); };
+  setZ(Z, false);
+  $("zp").onclick = () => setZ(Z + 0.1); $("zm").onclick = () => setZ(Z - 0.1); $("za").onclick = () => { store("spinfly-zoom", null); setZ(1, false); };
+
+  pushTrace(); render();
+})();
+</script>
+
+</body>
+</html>
