@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rencontre avec la professeur d'allemand - jeudi 17 décembre</title>
+<style>
+  :root{
+    --rouge:#c8102e; --rouge-fonce:#8e0b1f; --rouge-pale:#fbe9ec; --rouge-ligne:#f1c6cd;
+    --or:#ffce00; --or-pale:#fff6cc; --noir:#1a1a1a;
+    --fond:#fbf5f3; --carte:#ffffff; --texte:#2a1d1f; --doux:#6f5a5d;
+    --vert:#1d7a46; --vert-pale:#e6f4ec; --gris:#e9e2e2; --gris-texte:#9a8c8e;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--fond);color:var(--texte);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  button,input,select{font:inherit;color:inherit}
+  .top{background:linear-gradient(135deg,var(--rouge) 0%,var(--rouge-fonce) 100%);color:#fff;
+    padding:18px 16px 22px;display:flex;gap:14px;align-items:center;
+    box-shadow:0 2px 0 var(--or)}
+  .flag{flex:0 0 auto;width:54px;height:34px;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;
+    box-shadow:0 0 0 2px rgba(255,255,255,.85),0 2px 6px rgba(0,0,0,.25)}
+  .flag i{flex:1;display:block}
+  .flag i:nth-child(1){background:#000}.flag i:nth-child(2){background:#dd0000}.flag i:nth-child(3){background:#ffce00}
+  .kicker{margin:0 0 2px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+  h1{margin:0;font-size:1.22rem;line-height:1.25;font-weight:750}
+  h1 span{display:block;font-weight:600;color:var(--or)}
+  main{max-width:600px;margin:0 auto;padding:16px 16px 40px}
+  main.large{max-width:960px}
+  .card{background:var(--carte);border:1px solid var(--rouge-ligne);border-radius:14px;padding:16px;margin:0 0 14px;
+    box-shadow:0 1px 2px rgba(120,20,30,.05)}
+  .card h2{margin:0 0 12px;font-size:1.05rem;display:flex;align-items:center;gap:10px}
+  .card h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--rouge);color:#fff;font-size:.85rem}
+  .muted{color:var(--doux);font-size:.92rem;margin:10px 0 0}
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .seg.deux{grid-template-columns:1fr 1fr}
+  .seg button{border:2px solid var(--rouge-ligne);background:#fff;border-radius:10px;padding:12px 6px;font-weight:700;cursor:pointer;min-height:48px}
+  .seg button[aria-pressed=true]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+  label{display:block;font-weight:600;margin:0 0 6px}
+  label small{font-weight:400;color:var(--doux)}
+  input[type=text],input[type=password],select{width:100%;border:2px solid var(--rouge-ligne);border-radius:10px;padding:12px;background:#fff;font-size:16px}
+  input:focus,select:focus,button:focus-visible{outline:3px solid var(--or);outline-offset:1px}
+  .rappel{background:var(--or-pale);border-left:5px solid var(--or);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-weight:600}
+  .legende{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--doux);margin:0 0 10px}
+  .legende span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .legende .l1::before{background:var(--vert-pale);border:1px solid var(--vert)}
+  .legende .l2::before{background:var(--gris)}
+  .legende .l3::before{background:var(--rouge)}
+  .heure{margin:14px 0 6px;font-weight:700;color:var(--rouge-fonce);font-size:.9rem}
+  .grille{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  @media (min-width:480px){.grille{grid-template-columns:repeat(4,1fr)}}
+  .slot{border:1px solid transparent;border-radius:9px;padding:7px 4px;text-align:center;cursor:pointer;min-height:50px;line-height:1.15}
+  .slot b{display:block;font-size:.98rem}
+  .slot small{font-size:.72rem}
+  .slot.libre{background:var(--vert-pale);border-color:#9fd2b3;color:var(--vert)}
+  .slot.pris{background:var(--gris);color:var(--gris-texte);cursor:not-allowed}
+  .slot.court{background:#f6f3f3;border:1px dashed #cdbfc1;color:#8d7f81}
+  .slot.sel,.slot.sel2{background:var(--rouge);border-color:var(--rouge);color:#fff}
+  .slot.sel2{opacity:.85}
+  .recap{background:var(--rouge-pale);border-radius:10px;padding:12px;margin:0 0 12px}
+  .recap p{margin:2px 0}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;background:var(--rouge);color:#fff;font-weight:750;font-size:1.05rem;cursor:pointer;min-height:52px}
+  .btn:disabled{background:#d8b9be;cursor:not-allowed}
+  .btn.sec{background:#fff;color:var(--rouge);border:2px solid var(--rouge)}
+  .btn.petit{display:inline-block;width:auto;padding:9px 14px;font-size:.92rem;min-height:0}
+  .err{color:var(--rouge);font-weight:600;margin:10px 0 0;min-height:1em}
+  .annul{font-size:.9rem;color:var(--doux);margin:0 0 12px}
+  .ok-titre{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:1.2rem}
+  .ok-titre i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--vert);color:#fff;font-style:normal}
+  .grand{font-size:1.35rem;font-weight:800;color:var(--rouge-fonce);margin:4px 0}
+  .bloc{border-top:1px solid var(--rouge-ligne);padding-top:12px;margin-top:12px}
+  .merci{background:linear-gradient(90deg,#000 0 6px,#dd0000 6px 12px,var(--or) 12px 18px,var(--or-pale) 18px);
+    border-radius:8px;padding:14px 14px 14px 30px;font-weight:600;font-style:italic}
+  .ferme{text-align:center;padding:28px 18px;font-size:1.1rem;font-weight:600}
+  .ferme .ico{font-size:2.2rem;display:block;margin-bottom:8px}
+  .loading{text-align:center;color:var(--doux);padding:40px 0}
+  /* --- Professeur --- */
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+  .stat{background:#fff;border:1px solid var(--rouge-ligne);border-radius:12px;padding:10px 14px;flex:1;min-width:90px}
+  .stat b{display:block;font-size:1.4rem;color:var(--rouge-fonce)}
+  .stat span{font-size:.8rem;color:var(--doux)}
+  .barre{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .live{font-size:.85rem;color:var(--doux);margin-left:auto}
+  .live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--vert);margin-right:6px;animation:pulse 2s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .form-prof{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .form-prof .full{grid-column:1/-1}
+  @media (min-width:720px){.form-prof{grid-template-columns:110px 1fr 150px 110px auto}.form-prof .full{grid-column:auto}}
+  .form-prof button{align-self:end}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #f0e3e5;vertical-align:middle}
+  th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--doux)}
+  td.h{white-space:nowrap;font-weight:700;width:1%}
+  tr.vide td{color:#b5a8aa}
+  tr.pause td{background:#f4f0f0;color:#a49799;font-size:.85rem}
+  tr.suite td{color:var(--doux);font-size:.85rem}
+  tr.occ td.n{font-weight:650}
+  .tag{display:inline-block;font-size:.72rem;border-radius:20px;padding:1px 8px;background:var(--rouge-pale);color:var(--rouge-fonce);margin-left:4px;font-weight:600}
+  .tag.p{background:var(--or-pale);color:#7a5c00}
+  .suppr{border:0;background:none;color:var(--rouge);cursor:pointer;font-size:1.1rem;padding:4px 8px}
+  .filtres{margin:0 0 8px;font-size:.9rem}
+  @media print{
+    .top{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .noprint{display:none!important}
+    main{max-width:none;padding:0}
+    .card{border:0;box-shadow:none;padding:0}
+    tr.vide,tr.pause{display:none}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="flag" role="img" aria-label="Drapeau allemand"><i></i><i></i><i></i></div>
+  <div>
+    <p class="kicker">Réunion parents – professeurs</p>
+    <h1>Rencontre avec la professeur d'allemand <span>jeudi 17 décembre</span></h1>
+  </div>
+</header>
+<main id="app"><div class="loading">Chargement…</div></main>
+
+<script>
+  // ============ À REMPLACER : l'adresse /exec donnée par Google Apps Script (sans /u/5/) ============
+  var API_URL = "COLLER_ICI_L_ADRESSE_EXEC";
+  // ==================================================================================================
+  var MODE = /[?&#]prof\b/i.test(location.search + location.hash) ? 'prof' : 'parent';
+</script>
+<script>
+(function(){
+  'use strict';
+
+  var TXT = {
+    rappel: "N'oubliez pas de vérifier si vous n'avez pas déjà pris un rendez-vous avec un autre professeur avant !",
+    annul: "Une fois réservé, le rendez-vous ne peut être annulé qu'en envoyant un message sur l'ENT à Sarah HUGUEL RAPHAEL, et seulement jusqu'au 12 décembre.",
+    merci: "Merci, j'ai hâte de faire votre connaissance ! Tschüss und bis bald ! Mme. HUGUEL RAPHAEL",
+    ferme: "Toute nouvelle réservation est maintenant impossible, le délai étant dépassé, vous devez écrire un message sur l'ENT à Mme HUGUEL RAPHAEL."
+  };
+
+  // ---------- outils ----------
+  var app = document.getElementById('app');
+  function el(tag, attrs, kids){
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function(k){
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'on') Object.keys(attrs.on).forEach(function(ev){ n.addEventListener(ev, attrs.on[ev]); });
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (kids || []).forEach(function(c){ if (c != null) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function hh(t){ return String(t).replace(':', 'h'); }
+  function msg(e){ return String((e && e.message) || e || 'Erreur inconnue').replace(/^(Exception|Error|Erreur)\s*:\s*/i, ''); }
+  function api(fn){
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!/^https:\/\/script\.google\.com\//.test(API_URL)) return Promise.reject(new Error("Le site n'est pas encore relié à la feuille Google (adresse API_URL à renseigner)."));
+    return fetch(API_URL, {
+      method:'POST', redirect:'follow', credentials:'omit',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:fn, args:args})
+    }).then(function(r){ return r.json(); }, function(){
+      throw new Error('Connexion impossible pour le moment. Vérifiez votre connexion internet et réessayez.');
+    }).then(function(j){
+      if (!j || !j.ok) throw new Error((j && j.error) || 'Erreur du serveur.');
+      return j.data;
+    });
+  }
+  function store(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch(e) { return null; } }
+
+  // =====================================================================
+  //                              PARENTS
+  // =====================================================================
+  var S = { classe:null, duree:5, debut:null, creneaux:[], envoi:false, fini:false };
+  var refs = {};
+
+  function demarrerParents(){
+    api('etat').then(function(r){
+      if (r.ferme) return afficherFerme();
+      S.creneaux = r.creneaux;
+      construireFormulaire();
+      setInterval(rafraichir, 30000);
+    }).catch(function(e){
+      app.replaceChildren(el('div', {class:'card ferme'}, [msg(e)]));
+    });
+  }
+
+  function afficherFerme(){
+    app.replaceChildren(el('section', {class:'card ferme'}, [el('span', {class:'ico', 'aria-hidden':'true', text:'🔒'}), TXT.ferme]));
+  }
+
+  function rafraichir(){
+    if (S.envoi || S.fini) return;
+    api('etat').then(function(r){
+      if (r.ferme) return afficherFerme();
+      S.creneaux = r.creneaux;
+      if (S.debut && !choixValide(S.debut)) {
+        S.debut = null;
+        refs.err.textContent = "Le créneau que vous aviez choisi vient d'être pris. Merci d'en choisir un autre.";
+      }
+      dessinerGrille(); majRecap();
+    }).catch(function(){});
+  }
+
+  function trouver(t){ for (var i=0;i<S.creneaux.length;i++) if (S.creneaux[i].t === t) return S.creneaux[i]; return null; }
+  function choixValide(t){ var c = trouver(t); return !!c && c.libre && (S.duree === 5 || c.dix); }
+  function finDe(t, d){ var p = t.split(':'), m = +p[0]*60 + +p[1] + d; return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2); }
+
+  function construireFormulaire(){
+    // 1. Classe
+    var segClasses = el('div', {class:'seg', role:'group', 'aria-label':'Classe'});
+    ['6e','5e','4e','3e'].forEach(function(c){
+      segClasses.appendChild(el('button', {type:'button', 'aria-pressed':'false', 'data-c':c, text:c, on:{click:function(){ choisirClasse(c); }}}));
+    });
+    refs.segClasses = segClasses;
+    refs.dureeInfo = el('p', {class:'muted', hidden:true, text:'Durée du rendez-vous : 5 minutes.'});
+    var segDuree = el('div', {class:'seg deux', role:'group', 'aria-label':'Durée'});
+    [5,10].forEach(function(d){
+      segDuree.appendChild(el('button', {type:'button', 'aria-pressed': d===5?'true':'false', 'data-d':d, text:d+' minutes', on:{click:function(){ choisirDuree(d); }}}));
+    });
+    refs.segDuree = segDuree;
+    refs.dureeBox = el('div', {hidden:true, style:'margin-top:14px'}, [el('label', {text:'Durée souhaitée du rendez-vous'}), segDuree]);
+
+    // 2. Élève
+    refs.eleve = el('input', {type:'text', id:'eleve', maxlength:'60', autocomplete:'off', autocapitalize:'words', placeholder:"Prénom de l'ELEVE",
+      on:{input:majRecap}});
+
+    // 3. Horaire
+    refs.grille = el('div');
+    refs.recap = el('div', {class:'recap'});
+    refs.err = el('p', {class:'err', role:'alert'});
+    refs.btn = el('button', {class:'btn', type:'button', disabled:true, text:'Confirmer la réservation', on:{click:envoyer}});
+
+    app.replaceChildren(
+      el('section', {class:'card'}, [el('h2', null, [el('b', {text:'1'}), 'Classe de votre enfant']), segClasses, refs.dureeInfo, refs.dureeBox]),
+      el('section', {class:'card'}, [el('h2', null, [el('b', {text:'2'}), 'Élève']),
+        el('label', {for:'eleve'}, ["Nom de l'élève ", el('small', {text:'(et non celui des parents)'})]), refs.eleve]),
+      el('section', {class:'card'}, [el('h2', null, [el('b', {text:'3'}), 'Horaire de passage']),
+        el('div', {class:'rappel', text:'⚠️ ' + TXT.rappel}),
+        el('div', {class:'legende'}, [el('span', {class:'l1', text:'Disponible'}), el('span', {class:'l2', text:'Pris'}), el('span', {class:'l3', text:'Votre choix'})]),
+        refs.grille]),
+      el('section', {class:'card'}, [el('h2', null, [el('b', {text:'4'}), 'Validation']), refs.recap,
+        el('p', {class:'annul', text:TXT.annul}), refs.btn, refs.err])
+    );
+    dessinerGrille(); majRecap();
+  }
+
+  function choisirClasse(c){
+    S.classe = c;
+    [].forEach.call(refs.segClasses.children, function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-c') === c ? 'true' : 'false'); });
+    var choix = (c === '4e' || c === '3e');
+    refs.dureeBox.hidden = !choix;
+    refs.dureeInfo.hidden = choix;
+    if (!choix) choisirDuree(5); else { dessinerGrille(); majRecap(); }
+  }
+
+  function choisirDuree(d){
+    S.duree = d;
+    [].forEach.call(refs.segDuree.children, function(b){ b.setAttribute('aria-pressed', +b.getAttribute('data-d') === d ? 'true' : 'false'); });
+    if (S.debut && !choixValide(S.debut)) {
+      S.debut = null;
+      refs.err.textContent = "Ce créneau ne permet pas un rendez-vous de 10 minutes : merci d'en choisir un autre.";
+    } else refs.err.textContent = '';
+    dessinerGrille(); majRecap();
+  }
+
+  function dessinerGrille(){
+    var groupes = {}, ordre = [];
+    S.creneaux.forEach(function(c){
+      var g = c.t.slice(0,2);
+      if (!groupes[g]) { groupes[g] = []; ordre.push(g); }
+      groupes[g].push(c);
+    });
+    var second = S.debut && S.duree === 10 ? finDe(S.debut, 5) : null;
+    var frag = document.createDocumentFragment();
+    ordre.forEach(function(g){
+      frag.appendChild(el('div', {class:'heure', text: (+g) + 'h'}));
+      var grille = el('div', {class:'grille'});
+      groupes[g].forEach(function(c){
+        var cls = 'slot ', etat, dispo = false;
+        if (!c.libre) { cls += 'pris'; etat = 'Pris'; }
+        else if (S.duree === 10 && !c.dix) { cls += 'court'; etat = 'Disponible'; dispo = true; }
+        else { cls += 'libre'; etat = 'Disponible'; dispo = true; }
+        if (c.t === S.debut) { cls += ' sel'; etat = 'Votre choix'; }
+        else if (c.t === second) { cls += ' sel2'; etat = '+ 5 min'; }
+        grille.appendChild(el('button', {type:'button', class:cls, disabled: !dispo, 'aria-pressed': c.t === S.debut ? 'true':'false',
+          'aria-label': hh(c.t) + ' – ' + etat,
+          on:{click:function(){ choisirCreneau(c); }}}, [el('b', {text: hh(c.t)}), el('small', {text: etat})]));
+      });
+      frag.appendChild(grille);
+    });
+    refs.grille.replaceChildren(frag);
+  }
+
+  function choisirCreneau(c){
+    if (!c.libre) return;
+    if (S.duree === 10 && !c.dix) {
+      refs.err.textContent = "À " + hh(c.t) + ", il n'y a pas 10 minutes libres d'affilée. Choisissez un autre horaire ou 5 minutes.";
+      return;
+    }
+    S.debut = c.t; refs.err.textContent = '';
+    dessinerGrille(); majRecap();
+  }
+
+  function majRecap(){
+    var nom = refs.eleve.value.trim();
+    var lignes = [
+      el('p', null, [el('strong', {text:'Classe : '}), S.classe || '—']),
+      el('p', null, [el('strong', {text:'Élève : '}), nom || '—']),
+      el('p', null, [el('strong', {text:'Horaire : '}), S.debut ? ('jeudi 17 décembre, ' + hh(S.debut) + ' – ' + hh(finDe(S.debut, S.duree)) + ' (' + S.duree + ' min)') : '—'])
+    ];
+    refs.recap.replaceChildren.apply(refs.recap, lignes);
+    refs.btn.disabled = !(S.classe && nom.length >= 2 && S.debut) || S.envoi;
+  }
+
+  function envoyer(){
+    var nom = refs.eleve.value.trim();
+    if (!S.classe) { refs.err.textContent = "Merci de choisir la classe."; return; }
+    if (nom.length < 2) { refs.err.textContent = "Merci d'indiquer le nom de l'élève."; return; }
+    if (!S.debut) { refs.err.textContent = "Merci de choisir un horaire."; return; }
+    S.envoi = true; refs.btn.disabled = true; refs.btn.textContent = 'Enregistrement…'; refs.err.textContent = '';
+    api('reserver', {classe:S.classe, duree:S.duree, eleve:nom, debut:S.debut}).then(function(r){
+      S.fini = true;
+      confirmation(r);
+    }).catch(function(e){
+      S.envoi = false; refs.btn.textContent = 'Confirmer la réservation';
+      refs.err.textContent = msg(e);
+      if (/impossible/.test(msg(e))) return afficherFerme();
+      S.debut = null;
+      api('etat').then(function(r){ if (r.ferme) return afficherFerme(); S.creneaux = r.creneaux; dessinerGrille(); majRecap(); });
+    });
+  }
+
+  function confirmation(r){
+    window.scrollTo(0,0);
+    app.replaceChildren(el('section', {class:'card'}, [
+      el('h2', {class:'ok-titre'}, [el('i', {'aria-hidden':'true', text:'✓'}), 'Votre rendez-vous est réservé']),
+      el('p', {style:'margin:0', text:'Créneau réservé :'}),
+      el('p', {class:'grand', text:'Jeudi 17 décembre, ' + hh(r.debut) + ' – ' + hh(r.fin)}),
+      el('p', {style:'margin:0'}, [r.eleve + ' · ' + r.classe + ' · ' + r.duree + ' minutes']),
+      el('div', {class:'bloc'}, [
+        el('p', {style:'margin:0 0 4px;font-weight:700', text:"Conditions d'annulation"}),
+        el('p', {style:'margin:0', text:"Vous ne pouvez pas annuler vous-même sur ce site. Pour annuler, envoyez un message sur l'ENT à Sarah HUGUEL RAPHAEL. L'annulation n'est possible que jusqu'au 12 décembre."})
+      ]),
+      el('div', {class:'bloc'}, [el('p', {class:'merci', text:TXT.merci})]),
+      el('p', {class:'muted', text:'Pensez à noter ce rendez-vous (une capture d\'écran de cette page suffit).'}),
+      el('button', {class:'btn sec', type:'button', style:'margin-top:10px', text:'Réserver pour un autre enfant',
+        on:{click:function(){ location.reload(); }}})
+    ]));
+  }
+
+  // =====================================================================
+  //                             PROFESSEUR
+  // =====================================================================
+  var P = { mdp:null, d:null, timer:null, afficherLibres:true };
+
+  function demarrerProf(){
+    document.title = 'Professeur – ' + document.title;
+    app.classList.add('large');
+    var m = store('mdp-prof');
+    if (m) { P.mdp = m; charger(true); } else ecranConnexion();
+  }
+
+  function ecranConnexion(erreur){
+    var inp = el('input', {type:'password', id:'mdp', autocomplete:'current-password', placeholder:'Mot de passe'});
+    var err = el('p', {class:'err', role:'alert', text: erreur || ''});
+    var go = function(){ P.mdp = inp.value.trim(); err.textContent = ''; charger(true, err); };
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+    app.replaceChildren(el('section', {class:'card', style:'max-width:420px;margin:20px auto'}, [
+      el('h2', {text:'🔐 Espace professeur'}),
+      el('label', {for:'mdp', text:'Mot de passe'}), inp,
+      el('button', {class:'btn', type:'button', style:'margin-top:12px', text:'Entrer', on:{click:go}}), err
+    ]));
+    inp.focus();
+  }
+
+  function charger(premier, errEl){
+    api('profDonnees', P.mdp).then(function(d){
+      P.d = d;
+      if (premier) { store('mdp-prof', P.mdp); construireProf(); clearInterval(P.timer); P.timer = setInterval(function(){ charger(false); }, 10000); }
+      dessinerProf();
+    }).catch(function(e){
+      if (/mot de passe/i.test(msg(e))) { store('mdp-prof', null); clearInterval(P.timer); if (errEl) errEl.textContent = msg(e); else ecranConnexion(msg(e)); }
+      else if (refs.live) refs.live.textContent = 'Connexion perdue, nouvel essai…';
+      else ecranConnexion(msg(e));
+    });
+  }
+
+  function construireProf(){
+    refs.stats = el('div', {class:'stats'});
+    refs.live = el('span', {class:'live'});
+    refs.etatParents = el('p', {class:'muted', style:'margin:0 0 12px'});
+    refs.lienFeuille = el('a', {class:'btn sec petit', target:'_blank', rel:'noopener', text:'Ouvrir la feuille Google'});
+
+    // Formulaire d'ajout manuel
+    var fClasse = el('select', {id:'fc'}, [el('option', {value:'', text:'Classe'})].concat(['6e','5e','4e','3e'].map(function(c){ return el('option', {value:c, text:c}); })));
+    var fEleve = el('input', {type:'text', id:'fe', maxlength:'60', placeholder:"Prénom de l'ELEVE"});
+    refs.fHeure = el('select', {id:'fh'});
+    var fDuree = el('select', {id:'fd'}, [el('option', {value:'5', text:'5 min'}), el('option', {value:'10', text:'10 min'})]);
+    var fErr = el('p', {class:'err', role:'alert'});
+    var fBtn = el('button', {class:'btn petit', type:'button', text:'Ajouter', on:{click:function(){
+      fErr.textContent = '';
+      if (!fClasse.value || !fEleve.value.trim() || !refs.fHeure.value) { fErr.textContent = 'Classe, élève et horaire sont nécessaires.'; return; }
+      fBtn.disabled = true;
+      api('profAjouter', P.mdp, {classe:fClasse.value, eleve:fEleve.value, debut:refs.fHeure.value, duree:fDuree.value}).then(function(){
+        fEleve.value = ''; fBtn.disabled = false; charger(false);
+      }).catch(function(e){ fBtn.disabled = false; fErr.textContent = msg(e); });
+    }}});
+
+    refs.table = el('tbody');
+    var cbLibres = el('input', {type:'checkbox', id:'cbl', checked:true, on:{change:function(e){ P.afficherLibres = e.target.checked; dessinerProf(); }}});
+
+    app.replaceChildren(
+      el('div', {class:'barre noprint'}, [
+        el('button', {class:'btn sec petit', type:'button', text:'🖨 Imprimer', on:{click:function(){ window.print(); }}}),
+        refs.lienFeuille,
+        el('button', {class:'btn sec petit', type:'button', text:'Se déconnecter', on:{click:function(){ store('mdp-prof', null); clearInterval(P.timer); location.reload(); }}}),
+        refs.live
+      ]),
+      refs.etatParents,
+      refs.stats,
+      el('section', {class:'card noprint'}, [
+        el('h2', {text:'➕ Ajouter une réservation à la main'}),
+        el('div', {class:'form-prof'}, [
+          fClasse, el('div', {class:'full'}, [fEleve]), refs.fHeure, fDuree, fBtn
+        ]),
+        el('p', {class:'muted', text:"Vous pouvez placer un rendez-vous sur n'importe quel horaire libre, y compris pendant la pause ou après 18h30."}),
+        fErr
+      ]),
+      el('section', {class:'card'}, [
+        el('h2', {text:'📋 Planning du jeudi 17 décembre'}),
+        el('p', {class:'filtres noprint'}, [cbLibres, ' ', el('label', {for:'cbl', style:'display:inline;font-weight:400', text:'Afficher aussi les créneaux libres'})]),
+        el('div', {style:'overflow-x:auto'}, [el('table', null, [
+          el('thead', null, [el('tr', null, [el('th', {text:'Heure'}), el('th', {text:'Élève'}), el('th', {text:'Classe'}), el('th', {text:'Durée'}), el('th', {class:'noprint', text:''})])]),
+          refs.table
+        ])])
+      ])
+    );
+  }
+
+  function dessinerProf(){
+    var d = P.d; if (!d) return;
+    var maintenant = new Date();
+    refs.live.textContent = 'Mis à jour à ' + maintenant.toLocaleTimeString('fr-FR');
+    refs.lienFeuille.href = d.url;
+    refs.etatParents.textContent = d.ferme
+      ? '🔒 Les réservations parents sont fermées (depuis le 12 décembre 00h01). Vous pouvez toujours ajouter des rendez-vous ici.'
+      : '🟢 Les réservations parents sont ouvertes jusqu\'au 12 décembre 00h01.';
+
+    // Statistiques
+    var parClasse = {'6e':0,'5e':0,'4e':0,'3e':0}, minutes = 0;
+    d.resas.forEach(function(r){ if (parClasse[r.classe] != null) parClasse[r.classe]++; minutes += r.duree; });
+    var stats = [el('div', {class:'stat'}, [el('b', {text:String(d.resas.length)}), el('span', {text:'rendez-vous'})])];
+    Object.keys(parClasse).forEach(function(c){ stats.push(el('div', {class:'stat'}, [el('b', {text:String(parClasse[c])}), el('span', {text:c})])); });
+    stats.push(el('div', {class:'stat'}, [el('b', {text: Math.floor(minutes/60) + 'h' + ('0'+minutes%60).slice(-2)}), el('span', {text:'au total'})]));
+    refs.stats.replaceChildren.apply(refs.stats, stats);
+
+    // Liste des horaires du formulaire (garde la sélection)
+    var sel = refs.fHeure.value;
+    var opts = [el('option', {value:'', text:'Horaire'})];
+    d.creneaux.forEach(function(c){
+      if (c.id) return;
+      opts.push(el('option', {value:c.t, text: hh(c.t) + (c.pause ? ' (pause)' : c.suppl ? ' (supp.)' : '')}));
+    });
+    refs.fHeure.replaceChildren.apply(refs.fHeure, opts);
+    refs.fHeure.value = sel;
+
+    // Planning
+    var parId = {}; d.resas.forEach(function(r){ parId[r.id] = r; });
+    var rows = [], vu = {}, pauseAffichee = false;
+    d.creneaux.forEach(function(c){
+      if (c.id) {
+        var r = parId[c.id];
+        if (vu[c.id]) { rows.push(el('tr', {class:'suite'}, [el('td', {class:'h', text:hh(c.t)}), el('td', {colspan:'4', text:'↳ suite (' + r.eleve + ')'})])); return; }
+        vu[c.id] = true;
+        rows.push(el('tr', {class:'occ'}, [
+          el('td', {class:'h', text:hh(c.t)}),
+          el('td', {class:'n'}, [r.eleve, r.source === 'Professeur' ? el('span', {class:'tag p', text:'ajout manuel'}) : null, c.suppl ? el('span', {class:'tag', text:'supp.'}) : null]),
+          el('td', {text:r.classe}),
+          el('td', {text:r.duree + ' min'}),
+          el('td', {class:'noprint'}, [el('button', {class:'suppr', type:'button', title:'Supprimer', 'aria-label':'Supprimer le rendez-vous de ' + r.eleve, text:'🗑',
+            on:{click:function(){
+              if (!confirm('Supprimer le rendez-vous de ' + r.eleve + ' (' + hh(r.debut) + ') ?')) return;
+              api('profSupprimer', P.mdp, r.id).then(function(){ charger(false); }).catch(function(e){ alert(msg(e)); });
+            }}})])
+        ]));
+        return;
+      }
+      if (!P.afficherLibres) return;
+      if (c.pause) {
+        if (!pauseAffichee) { pauseAffichee = true; rows.push(el('tr', {class:'pause'}, [el('td', {class:'h', text:'15h55'}), el('td', {colspan:'4', text:'Pause jusqu\'à 17h05 – affichée « Pris » pour les parents'})])); }
+        return;
+      }
+      rows.push(el('tr', {class:'vide'}, [el('td', {class:'h', text:hh(c.t)}), el('td', {colspan:'4', text: c.suppl ? 'Libre (créneau supplémentaire)' : 'Libre'})]));
+    });
+    if (!rows.length) rows.push(el('tr', {class:'vide'}, [el('td', {colspan:'5', text:'Aucune réservation pour le moment.'})]));
+    refs.table.replaceChildren.apply(refs.table, rows);
+  }
+
+  if (MODE === 'prof') demarrerProf(); else demarrerParents();
+})();
+</script>
+</body>
+</html>
