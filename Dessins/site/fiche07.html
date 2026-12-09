@@ -537,11 +537,18 @@ view3d = (() => {
   let theta = VIEWS[IV][2], phi = VIEWS[IV][3], zoom = 1, showHidden = true, showTan = false, showCut = false, showSaw = true, showAxes = true, showLabs = true, lastD = null, activeId = null, anim = null;
   const colorOf = el => { const e = ELS.find(x => x.id === el); return e && e.color ? COL[e.color] : INK; };
 
+  // décalage des traits vers l'observateur (en profondeur, dans le repère de la caméra), au lieu d'un
+  // décalage des faces dépendant de leur pente : avec ce dernier, une face vue presque par la tranche
+  // était repoussée très loin et les arêtes cachées derrière elle disparaissaient ou se montraient en trait plein
+  const BIAIS = {value: 0.5};
+  const biais = m => { m.onBeforeCompile = sh => { sh.uniforms.uBiais = BIAIS;
+    sh.vertexShader = "uniform float uBiais;\n" + sh.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\n  mvPosition.z += uBiais;\n  gl_Position = projectionMatrix * mvPosition;"); }; return m; };
   function addLines(geo, el){
     const c = colorOf(el), w = c === INK ? 1 : 3;
-    const vis = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color:c, linewidth:w}));
-    const hid = new THREE.LineSegments(geo, new THREE.LineDashedMaterial({color:c, dashSize:2, gapSize:1.3,
-      depthFunc:THREE.GreaterDepth, depthWrite:false, transparent:true, opacity:.7}));
+    const vis = new THREE.LineSegments(geo, biais(new THREE.LineBasicMaterial({color:c, linewidth:w})));
+    const hid = new THREE.LineSegments(geo, biais(new THREE.LineDashedMaterial({color:c, dashSize:2, gapSize:1.3,
+      depthFunc:THREE.GreaterDepth, depthWrite:false, transparent:true, opacity:.7})));
     if (geo.attributes.position && !geo.attributes.lineDistance) hid.computeLineDistances();
     hid.visible = showHidden; vis.renderOrder = 1; hid.renderOrder = 2;
     vis.userData = {el, hid:false, base:c}; hid.userData = {el, hid:true, base:c};
@@ -568,7 +575,7 @@ view3d = (() => {
     g.computeVertexNormals();
     const base = el === "scie" ? SCIE3 : FACE;   // lame de scie : gris acier
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color:base, side:THREE.DoubleSide, roughness:.95, metalness:0,
-      polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}));
+      polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:1}));
     m.userData.el = el; m.userData.base = base; group.add(m); meshes.push(m);
   }
   // ---- noyau de modélisation offert aux pièces ----
@@ -618,9 +625,14 @@ view3d = (() => {
       if (ed.includes("v1")) polys.push(Array.from({length:nu+1},(_,i) => P3[id(i,nv)]));
       if (polys.length) addLines(segGeo(polys), el);
       // normales sur la grille, pour le contour apparent
-      const N = P3.map((_,k) => { const i = Math.floor(k/(nv+1)), j = k%(nv+1);
-        const du = new THREE.Vector3(...P3[id(Math.min(i+1,nu),j)]).sub(new THREE.Vector3(...P3[id(Math.max(i-1,0),j)]));
-        const dv = new THREE.Vector3(...P3[id(i,Math.min(j+1,nv))]).sub(new THREE.Vector3(...P3[id(i,Math.max(j-1,0))]));
+      // normales calculées sur la surface elle-même (petits pas autour de chaque échantillon), et non entre
+      // échantillons voisins : sur un bord ou une couture, la normale reste exacte et un contour apparent
+      // qui tombe tout près du bord (paroi vue presque par la tranche) n'est plus manqué
+      const h = 1e-4, vec = p => new THREE.Vector3(...p);
+      const N = P3.map((_,k) => { const u = Math.floor(k/(nv+1))/nu, w = (k%(nv+1))/nv;
+        // différences centrées, même aux bords (les surfaces sont analytiques et se prolongent un peu au-delà)
+        const du = vec(fn(u+h, w)).sub(vec(fn(u-h, w)));
+        const dv = vec(fn(u, w+h)).sub(vec(fn(u, w-h)));
         return du.cross(dv).normalize(); });
       surfs.push({P3, N, nu, nv, id, sil:addLines(new THREE.BufferGeometry(), el)});
     },
@@ -650,7 +662,7 @@ view3d = (() => {
     },
     // trait fin continu (croix de méplat...) : gris, caché par la matière, sans version en pointillés
     fin(el, polys){
-      const l = new THREE.LineSegments(segGeo(polys), new THREE.LineBasicMaterial({color:FIN}));
+      const l = new THREE.LineSegments(segGeo(polys), biais(new THREE.LineBasicMaterial({color:FIN})));
       l.renderOrder = 1; l.userData = {el, hid:false, base:FIN}; group.add(l); lines.push(l);
     },
     // raccord tangent entre deux surfaces (polylignes 3D) : pas une arête. Tracé en gris si l'option est
@@ -716,7 +728,7 @@ view3d = (() => {
     lastD = d;
     PIECE.solid(d, K);
     const bb = new THREE.Box3().setFromObject(group);
-    bb.getCenter(center); span = bb.getSize(new THREE.Vector3()).length();
+    bb.getCenter(center); span = bb.getSize(new THREE.Vector3()).length(); BIAIS.value = span*0.004;
     const cut = showCut && PIECE.coupe3d;
     if (cut) applyCut(d, bb);
     // lame de scie de la pièce (dans le plan de coupe) : sur le modèle complet, la matière devant le plan la cache ;
