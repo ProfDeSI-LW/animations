@@ -170,12 +170,13 @@ body.admin #identite,body.admin #regimes,body.admin #prog,body.admin #modes,body
 
 <script>
 {
-const VERSION_HTML='V5';   // à faire évoluer à chaque modification du fichier (affichée en bas de page)
+const VERSION_HTML='V6';   // à faire évoluer à chaque modification du fichier (affichée en bas de page)
 // ===== RÉGLAGES À AJUSTER APRÈS ESSAIS =====
 // Évaluation : une question juste vaut POINTS_Q points si elle est répondue en moins de TEMPS_PLEIN secondes (temps du type de question, ci-dessous) ;
 // au-delà, les points baissent linéairement jusqu'à PLANCHER quand le temps atteint TEMPS_PLEIN × FACTEUR_LIMITE, qui est la limite : après, la question est fausse.
 // Une série est réussie avec 10 bonnes réponses ET une note d'au moins NOTE_MIN / 20 (donc pas trop lent).
 const POINTS_Q=2, PLANCHER=0.5, FACTEUR_LIMITE=2, NOTE_MIN=16;
+const SERIES_ECHECS=3;         // séries d'affilée avec au moins une erreur (le temps n'est pas pris en compte) : retour au niveau inférieur
 const SERIES_REQUISES=2;       // séries réussies d'affilée pour passer au niveau suivant (ou valider le niveau 3)
 const TEMPS_PLEIN={  // TEMPS POUR AVOIR LES POINTS MAXIMUM, EN SECONDES, par type de question (évaluation seulement)
   // Niveau 1
@@ -418,7 +419,7 @@ const FEUILLE='Notes V3 liaisons', FEUILLE_ENTRAINEMENT='Entraînement V3 liaiso
 const $=id=>document.getElementById(id);
 const propre=t=>t.trim().replace(/\s+/g,' ');
 const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-let eleve={prenom:'',nom:''},saisieOuverte=false,etat={maxNiveau:1,serie:0,valide:false},nivSerie=1,serieEnCours=false,avisAbandon=false,idSerie='';
+let eleve={prenom:'',nom:''},saisieOuverte=false,etat={maxNiveau:1,serie:0,valide:false,atteint:1,echecs:0,maj:0},nivSerie=1,serieEnCours=false,avisAbandon=false,idSerie='';
 const nomValide=()=>propre($('prenom').value).length>=2&&propre($('nom').value).length>=2;
 function afficherNom(){
   const valide=nomValide(),memo=valide&&!saisieOuverte;
@@ -429,8 +430,8 @@ function afficherNom(){
 // progression : gardée dans le navigateur (par nom) et dans la feuille (onglet « Progression liaisons »), la plus avancée des deux est retenue
 const cleEtat=()=>'progLiaisons:'+norm(eleve.nom+' '+eleve.prenom);
 const rang=e=>(e.valide?1000:0)+e.maxNiveau*10+e.serie;
-function lireEtat(){try{const t=localStorage.getItem(cleEtat());if(t){const e=JSON.parse(t);if(e&&e.maxNiveau>=1&&e.maxNiveau<=3)return {maxNiveau:e.maxNiveau,serie:e.serie||0,valide:!!e.valide,dateValide:e.dateValide,enCours:e.enCours||null}}}catch(e){}return {maxNiveau:1,serie:0,valide:false}}
-function ecrireEtat(){try{localStorage.setItem(cleEtat(),JSON.stringify(etat))}catch(e){}}
+function lireEtat(){try{const t=localStorage.getItem(cleEtat());if(t){const e=JSON.parse(t);if(e&&e.maxNiveau>=1&&e.maxNiveau<=3)return {maxNiveau:e.maxNiveau,serie:e.serie||0,valide:!!e.valide,dateValide:e.dateValide,enCours:e.enCours||null,atteint:Math.max(+e.atteint||1,e.maxNiveau),echecs:+e.echecs||0,maj:+e.maj||0}}}catch(e){}return {maxNiveau:1,serie:0,valide:false,atteint:1,echecs:0,maj:0}}
+function ecrireEtat(garder){if(!garder)etat.maj=Date.now();try{localStorage.setItem(cleEtat(),JSON.stringify(etat))}catch(e){}}
 // séries imposées : compteur gardé dans le navigateur (par élève et par consigne)
 let impE={k:0,enCours:null};
 const cleImp=()=>'impLiaisons:'+norm([IMP.prenom,IMP.nom,IMP.niveau,IMP.n,IMP.min].join('|'));
@@ -450,7 +451,7 @@ function demarrerSession(){
     envoyerProgression()}
   majRegime();
   if(URL_ENVOI){fetch(`${URL_ENVOI}?action=progression&prenom=${encodeURIComponent(eleve.prenom)}&nom=${encodeURIComponent(eleve.nom)}`).then(r=>r.json()).then(o=>{
-    if(o&&o.trouve){const e={maxNiveau:Math.min(3,Math.max(1,+o.maxNiveau||1)),serie:+o.serie||0,valide:!!o.valide};if(rang(e)>rang(etat)&&!document.querySelector('#zone .barre')){etat=e;ecrireEtat();majRegime()}}}).catch(()=>{})}}
+    if(o&&o.trouve){const mn=Math.min(3,Math.max(1,+o.maxNiveau||1)),e={maxNiveau:mn,serie:+o.serie||0,valide:!!o.valide,atteint:Math.max(mn,Math.min(3,+o.atteint||1)),echecs:+o.echecs||0,maj:+o.maj||0};const plusRecent=e.maj||etat.maj?e.maj>etat.maj:rang(e)>rang(etat);if(plusRecent&&!etat.enCours&&!document.querySelector('#zone .barre')){etat=e;ecrireEtat(true);majRegime()}}}).catch(()=>{})}}
 if(IMP){document.body.classList.add('imp');$('prenom').value=IMP.prenom;$('nom').value=IMP.nom.toUpperCase();$('prenom').readOnly=$('nom').readOnly=true;eleve={prenom:IMP.prenom,nom:IMP.nom.toUpperCase()}}
 else try{const m=JSON.parse(localStorage.getItem('eleveLiaisons')||'null');if(m&&m.prenom&&m.nom){$('prenom').value=m.prenom;$('nom').value=m.nom;eleve={prenom:propre(m.prenom),nom:propre(m.nom).toUpperCase()}}}catch(e){}
 $('identite').onsubmit=ev=>{ev.preventDefault();if(!nomValide())return;
@@ -462,7 +463,7 @@ $('chgNom').onclick=()=>{if(!confirm('La progression et les notes sont liées au
 // panneau de progression
 function majProg(){
   const e=etat,et=(n,txt,cl)=>`<span class="etape ${cl}">${txt}</span>`;
-  const niv=n=>e.valide||n<e.maxNiveau?et(n,`Niveau ${n} ✔`,'fait'):n===e.maxNiveau?et(n,`Niveau ${n} : ${e.serie} / ${SERIES_REQUISES}`,'cours'):et(n,`Niveau ${n} 🔒`,'ferme');
+  const niv=n=>e.valide||n<e.maxNiveau?et(n,`Niveau ${n} ✔`,'fait'):n===e.maxNiveau?et(n,`Niveau ${n} : ${e.serie} / ${SERIES_REQUISES}`,'cours'):n<=e.atteint?et(n,`Niveau ${n} ↺`,'ferme'):et(n,`Niveau ${n} 🔒`,'ferme');
   $('prog').innerHTML=niv(1)+niv(2)+niv(3)+(e.valide?et(0,'Validation totale ✔','fait'):et(0,'Validation totale 🔒','ferme'))}
 // mode évaluation / entraînement
 function choisirRegime(r){regime=r;if(r==='train')mode='melange';majRegime()}
@@ -471,7 +472,7 @@ function majRegime(){
   document.querySelectorAll('#regimes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===regime));
   majProg();
   // entraînement : on ne choisit que les niveaux déjà débloqués au moins une fois
-  [['#modes2 button',2],['#modes3 button',3]].forEach(([sel,n])=>document.querySelectorAll(sel).forEach(b=>{const ferme=etat.maxNiveau<n&&!etat.valide;b.disabled=ferme;b.title=ferme?`Niveau ${n} à débloquer en évaluation`:''}));
+  [['#modes2 button',2],['#modes3 button',3]].forEach(([sel,n])=>document.querySelectorAll(sel).forEach(b=>{const ferme=Math.max(etat.atteint||1,etat.maxNiveau)<n&&!etat.valide;b.disabled=ferme;b.title=ferme?`Niveau ${n} à débloquer en évaluation`:''}));
   document.querySelectorAll('#modes .niv,#modes2 .niv,#modes3 .niv').forEach(()=>{});
   if(regime==='train'){choisir(mode);return}
   arreterChrono();
@@ -507,10 +508,14 @@ function progresser(n,pts){
   if(etat.valide){etat.enCours=null;ecrireEtat();return ''}
   const niv=etat.maxNiveau,prec=etat.enCours?etat.enCours.precedent:etat.serie,ok=n===10&&pts>=NOTE_MIN;let msg;
   etat.enCours=null;
-  if(!ok){const perdu=prec>0;etat.serie=0;msg=n<10?`Série non réussie : il faut 10 bonnes réponses sur 10.`:`Dix bonnes réponses, mais trop lentes : ${fmt(pts)} / 20 (minimum ${NOTE_MIN}).`;msg+=perdu?' Le compteur d\'affilée est remis à zéro.':''}
-  else{const sr=prec+1;
+  if(!ok){const perdu=prec>0;etat.serie=0;
+    if(n<10)etat.echecs=(etat.echecs||0)+1;else etat.echecs=0;   // seules les erreurs comptent, pas la lenteur
+    let retro='';
+    if(etat.echecs>=SERIES_ECHECS){etat.echecs=0;if(niv>1){etat.maxNiveau=niv-1;retro=` ${SERIES_ECHECS} séries d'affilée avec des erreurs : retour au niveau ${niv-1}, où il faut de nouveau réussir ${SERIES_REQUISES} séries d'affilée.`}}
+    else if(n<10&&niv>1)retro=` Séries avec erreurs d'affilée : ${etat.echecs} / ${SERIES_ECHECS} (à ${SERIES_ECHECS}, retour au niveau ${niv-1}).`;msg=n<10?`Série non réussie : il faut 10 bonnes réponses sur 10.`:`Dix bonnes réponses, mais trop lentes : ${fmt(pts)} / 20 (minimum ${NOTE_MIN}).`;msg+=perdu?' Le compteur d\'affilée est remis à zéro.':'';msg+=retro}
+  else{etat.echecs=0;const sr=prec+1;
     if(sr>=SERIES_REQUISES){
-      if(niv<3){etat.maxNiveau=niv+1;etat.serie=0;msg=`Série réussie, deux d'affilée : le niveau ${niv+1} est débloqué !`}
+      if(niv<3){etat.maxNiveau=niv+1;etat.atteint=Math.max(etat.atteint||1,niv+1);etat.serie=0;msg=`Série réussie, deux d'affilée : le niveau ${niv+1} est débloqué !`}
       else{etat.serie=sr;etat.valide=true;etat.dateValide=new Date().toISOString();msg='Série réussie, deux d\'affilée au niveau 3 : validation totale du tableau des liaisons !'}}
     else{etat.serie=sr;msg=`Série réussie : ${sr} / ${SERIES_REQUISES} d'affilée au niveau ${niv}.`}}
   ecrireEtat();majProg();envoyerProgression();return msg}
@@ -526,7 +531,7 @@ function progresserImp(n,pts){
 let infoImposee='';
 function envoyerProgression(){
   if(!URL_ENVOI)return;
-  const charge={type:'progression',feuille:FEUILLE+' N1',prenom:eleve.prenom,nom:eleve.nom,maxNiveau:etat.maxNiveau,serie:etat.serie,valide:etat.valide,dateValide:etat.dateValide||'',date:new Date().toISOString()};
+  const charge={type:'progression',feuille:FEUILLE+' N1',prenom:eleve.prenom,nom:eleve.nom,maxNiveau:etat.maxNiveau,atteint:etat.atteint||etat.maxNiveau,echecs:etat.echecs||0,maj:etat.maj||0,serie:etat.serie,valide:etat.valide,dateValide:etat.dateValide||'',date:new Date().toISOString()};
   envoyerCharge(charge)}
 function envoyerCharge(charge){if(URL_ENVOI)fetch(URL_ENVOI,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(charge)}).catch(()=>{})}
 // limite de temps par question (évaluation)
