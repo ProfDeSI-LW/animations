@@ -99,6 +99,18 @@ td .nom{font-weight:700}td .car{color:var(--mute);font-size:15px}
 @media(prefers-reduced-motion:no-preference){.carte{transition:border-color .2s}}
 body.sansnom #modes,body.sansnom #modes2,body.sansnom #modes3,body.sansnom #zone,body.sansnom #regimes,body.sansnom #prog{display:none}
 body.eval #modes,body.eval #modes2,body.eval #modes3{display:none}
+body.imp #regimes,body.imp #prog,body.imp #chgNom{display:none}
+body.admin #identite,body.admin #regimes,body.admin #prog,body.admin #modes,body.admin #modes2,body.admin #modes3,body.admin #zone,body.admin .mention,body.admin .sous{display:none}
+#admin{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:clamp(16px,3vw,26px)}
+#admin h2{font:700 26px "Barlow Semi Condensed",sans-serif;margin:0 0 8px}
+#admin h3{font:700 19px "Barlow Semi Condensed",sans-serif;margin:18px 0 6px}
+#admin label{display:block;font-weight:600;margin:10px 0 3px}
+#admin input,#admin select,#admin textarea{font:16px "Source Sans 3",sans-serif;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;max-width:34em}
+#admin input[type=number]{width:7em}
+#admin .aide{font-size:14px;color:var(--mute);margin:4px 0}
+#admin .btn{margin:8px 8px 0 0}
+#admin textarea{font:13px/1.3 monospace;max-width:100%}
+#admin .ok{color:var(--ok);font-weight:700}#admin .ko{color:var(--or);font-weight:700}
 .modes button:disabled{opacity:.45;cursor:not-allowed}
 .prog{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .prog .etape{border:1.5px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:600;background:var(--bg)}
@@ -120,6 +132,7 @@ body.eval #modes,body.eval #modes2,body.eval #modes3{display:none}
 <div class="band"><div class="wrap">
   <h1>Quiz des liaisons</h1>
   <p class="sous">Les dix liaisons normalisées du tableau : symbole, torseur cinématique, degrés de liberté. Niveau 2 : une seule vue, base parfois renommée. Niveau 3 : nom dans la liste complète, puis point, axe et direction.</p>
+  <section id="admin" hidden></section>
   <form class="ident" id="identite" autocomplete="off">
     <span id="nomMem" hidden>Élève : <b id="nomTxt"></b></span>
     <span id="saisie"><input type="text" id="prenom" placeholder="Prénom" autocomplete="given-name"> <input type="text" id="nom" placeholder="NOM" autocomplete="family-name"> <button class="btn" id="commencer" type="submit" disabled>Commencer</button></span>
@@ -157,7 +170,7 @@ body.eval #modes,body.eval #modes2,body.eval #modes3{display:none}
 
 <script>
 {
-const VERSION_HTML='V3';   // à faire évoluer à chaque modification du fichier (affichée en bas de page)
+const VERSION_HTML='V5';   // à faire évoluer à chaque modification du fichier (affichée en bas de page)
 // ===== RÉGLAGES À AJUSTER APRÈS ESSAIS =====
 // Évaluation : une question juste vaut POINTS_Q points si elle est répondue en moins de TEMPS_PLEIN secondes (temps du type de question, ci-dessous) ;
 // au-delà, les points baissent linéairement jusqu'à PLANCHER quand le temps atteint TEMPS_PLEIN × FACTEUR_LIMITE, qui est la limite : après, la question est fausse.
@@ -171,8 +184,8 @@ const TEMPS_PLEIN={  // TEMPS POUR AVOIR LES POINTS MAXIMUM, EN SECONDES, par ty
   torseur:10,        // compléter le torseur (aussi utilisé dans le mélange du niveau 2)
   ddl:4,             // choisir le nombre de degrés de liberté
   // Niveau 2 (provisoire)
-  vue:12,            // une seule vue : choisir le nom
-  elements:20,       // nom puis éléments géométriques (deux étapes)
+  vue:6,             // une seule vue : choisir le nom
+  elements:12,      // nom puis éléments géométriques (deux étapes)
   // Niveau 3 (provisoire)
   n3sym:30,          // symbole seul : nom puis point, axe, direction
   n3tors:30,         // torseur seul : nom puis point, axe, direction
@@ -364,17 +377,17 @@ function question0(){
   }
 }
 function bilan(){
-  const ns=noteSerie(),msgProg=regime==='eval'?`<p class="consigne">Note : ${fmt(ns.pts)} / 20<small>10 bonnes réponses et au moins ${NOTE_MIN} / 20 pour réussir la série</small></p><p class="consigne" style="color:var(--cy)">${progresser(ns.n,ns.pts)}</p>`:'';
+  const ns=noteSerie(),msgProg=regime==='eval'||regime==='imp'?`<p class="consigne">Note : ${fmt(ns.pts)} / 20<small>10 bonnes réponses et au moins ${fmt(regime==='imp'?IMP.min:NOTE_MIN)} / 20 pour réussir la série</small></p><p class="consigne" style="color:var(--cy)">${regime==='imp'?progresserImp(ns.n,ns.pts):progresser(ns.n,ns.pts)}</p>`:'';
   // liaisons manquées, dans la base de leur question (renommée aux niveaux 2 et 3)
   const sOf=q=>['vue','elements','n3sym','n3tors','tvue'].includes(q.type)?q.s:0;
   const n=res.filter(Boolean).length,rate=serie.filter((_,i)=>!res[i]).map(q=>({l:q.l,s:sOf(q),inc:incDoigt(q.l,q.type)}));
   const vus=[...new Map(rate.map(q=>[q.l.id+q.s+q.inc,q])).values()];
   zone.innerHTML=entete()+`<div class="carte fin"><div class="gros">${n} / 10</div>
    ${msgProg}
-   <p class="consigne">${n===10?(regime==='eval'&&ns.pts<NOTE_MIN?'Toutes les réponses sont justes : il reste à gagner en rapidité.':'Parfait, le tableau est su.'):n>=7?'Bien. Revoyez les liaisons ci-dessous.':'À retravailler : revoyez ces liaisons dans le tableau.'}</p>
+   <p class="consigne">${n===10?((regime==='eval'||regime==='imp')&&ns.pts<(regime==='imp'?IMP.min:NOTE_MIN)?'Toutes les réponses sont justes : il reste à gagner en rapidité.':'Parfait, le tableau est su.'):n>=7?'Bien. Revoyez les liaisons ci-dessous.':'À retravailler : revoyez ces liaisons dans le tableau.'}</p>
    ${vus.length?`<div class="revoir">${vus.map(({l,s,inc})=>`<div><b>${l.nom}</b><br><span class="car">${inc?carDoigt:R(l.car,s)}${l.n3&&l.n3.alt?' '+R(l.n3.altTxt,s):''}</span><br>${l.ddl} ddl · ${torsHTML(l,'voir',s)}</div>`).join('')}</div>`:''}
    <p id="envoi" class="mention" style="text-align:center"></p>
-   <div class="actions" style="justify-content:center"><button class="btn" id="rejouer">${regime==='eval'&&etat.valide?'Passer en entraînement':'Nouvelle série'}</button><button class="btn sec" id="voirtab">Revoir le tableau</button></div></div>`;
+   <div class="actions" style="justify-content:center"><button class="btn" id="rejouer">${regime==='eval'&&etat.valide?'Passer en entraînement':regime==='imp'?(impE.k>=IMP.n?'Série supplémentaire (facultative)':'Série suivante'):'Nouvelle série'}</button><button class="btn sec" id="voirtab">Revoir le tableau</button></div></div>`;
   document.getElementById('rejouer').onclick=etat.valide&&regime==='eval'?()=>choisirRegime('train'):lancer;envoyer(n);
   document.getElementById('voirtab').onclick=()=>choisir('tableau')}
 function tableau(){
@@ -389,8 +402,19 @@ document.querySelectorAll('#modes button,#modes2 button,#modes3 button').forEach
 // ---------- identification de l'élève, progression par niveaux et enregistrement dans la feuille Google ----------
 const URL_ENVOI_DEFAUT='';   // À REMPLIR : adresse /exec du déploiement Apps Script de la NOUVELLE feuille Google. Vide = rien n'est envoyé (l'élève voit seulement son nom).
 // Variante sans modifier le fichier : ouvrir la page avec ?script=<adresse /exec> (seules les adresses script.google.com/macros/ sont acceptées).
-const URL_ENVOI=(()=>{try{const u=new URLSearchParams(location.search).get('script');if(u&&/^https:\/\/script\.google\.com\/macros\//.test(u))return u}catch(e){}return URL_ENVOI_DEFAUT})();
-const FEUILLE='Notes V3 liaisons', FEUILLE_ENTRAINEMENT='Entraînement V3 liaisons';
+// Réglages portés par le lien : ...#cfg=<json encodé en base64> (créé par la page ?admin) : adresse du script et, éventuellement, séries imposées à un élève.
+const CFG=(()=>{try{
+  const m=location.hash.match(/cfg=([^&]+)/);if(!m)return {};
+  const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));const c={};
+  if(typeof o.urlEnvoi==='string'&&/^https:\/\/script\.google\.com\/macros\//.test(o.urlEnvoi))c.urlEnvoi=o.urlEnvoi.slice(0,300);
+  const i=o.impose;
+  if(i&&typeof i==='object'&&typeof i.prenom==='string'&&typeof i.nom==='string'&&i.prenom.trim()&&i.nom.trim())
+    c.impose={prenom:i.prenom.trim().slice(0,40),nom:i.nom.trim().slice(0,40),niveau:[1,2,3].includes(+i.niveau)?+i.niveau:1,
+      n:Math.min(10,Math.max(1,Math.round(+i.n)||1)),min:Math.min(20,Math.max(0,isFinite(+i.min)&&i.min!==''?+i.min:NOTE_MIN))};
+  return c}catch(e){return {}}})();
+const IMP=CFG.impose||null;      // série imposée à un élève : {prenom,nom,niveau,n,min} ou null
+const URL_ENVOI=CFG.urlEnvoi||(()=>{try{const u=new URLSearchParams(location.search).get('script');if(u&&/^https:\/\/script\.google\.com\/macros\//.test(u))return u}catch(e){}return URL_ENVOI_DEFAUT})();
+const FEUILLE='Notes V3 liaisons', FEUILLE_ENTRAINEMENT='Entraînement V3 liaisons', FEUILLE_IMPOSEE='Imposées V3 liaisons';
 const $=id=>document.getElementById(id);
 const propre=t=>t.trim().replace(/\s+/g,' ');
 const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -398,7 +422,7 @@ let eleve={prenom:'',nom:''},saisieOuverte=false,etat={maxNiveau:1,serie:0,valid
 const nomValide=()=>propre($('prenom').value).length>=2&&propre($('nom').value).length>=2;
 function afficherNom(){
   const valide=nomValide(),memo=valide&&!saisieOuverte;
-  $('saisie').hidden=memo;$('nomMem').hidden=!memo;$('chgNom').hidden=!memo;
+  $('saisie').hidden=memo;$('nomMem').hidden=!memo;$('chgNom').hidden=!memo||!!IMP;
   if(memo)$('nomTxt').textContent=propre($('prenom').value)+' '+propre($('nom').value).toUpperCase();
   $('commencer').disabled=!valide;
   document.body.classList.toggle('sansnom',!(valide&&!saisieOuverte&&eleve.nom))}
@@ -407,7 +431,18 @@ const cleEtat=()=>'progLiaisons:'+norm(eleve.nom+' '+eleve.prenom);
 const rang=e=>(e.valide?1000:0)+e.maxNiveau*10+e.serie;
 function lireEtat(){try{const t=localStorage.getItem(cleEtat());if(t){const e=JSON.parse(t);if(e&&e.maxNiveau>=1&&e.maxNiveau<=3)return {maxNiveau:e.maxNiveau,serie:e.serie||0,valide:!!e.valide,dateValide:e.dateValide,enCours:e.enCours||null}}}catch(e){}return {maxNiveau:1,serie:0,valide:false}}
 function ecrireEtat(){try{localStorage.setItem(cleEtat(),JSON.stringify(etat))}catch(e){}}
+// séries imposées : compteur gardé dans le navigateur (par élève et par consigne)
+let impE={k:0,enCours:null};
+const cleImp=()=>'impLiaisons:'+norm([IMP.prenom,IMP.nom,IMP.niveau,IMP.n,IMP.min].join('|'));
+function lireImp(){try{const t=localStorage.getItem(cleImp());if(t){const e=JSON.parse(t);return {k:+e.k||0,enCours:e.enCours||null}}}catch(e){}return {k:0,enCours:null}}
+function ecrireImp(){try{localStorage.setItem(cleImp(),JSON.stringify(impE))}catch(e){}}
 function demarrerSession(){
+  if(IMP){
+    regime='imp';mode=['melange','melange2','melange3'][IMP.niveau-1];impE=lireImp();
+    if(impE.enCours){     // série imposée commencée et non terminée : elle ne compte pas
+      const id=impE.enCours.id;impE.enCours=null;ecrireImp();avisAbandon=true;
+      envoyerCharge({type:'serie',id,sansCorrection:true,feuille:FEUILLE_IMPOSEE,prenom:eleve.prenom,nom:eleve.nom,note:0,max:20,fautes:10,duree:0,date:new Date().toISOString(),detail:['Série imposée — série abandonnée (page quittée avant la fin) : ne compte pas']})}
+    majRegime();return}
   etat=lireEtat();regime='eval';mode='melange';
   if(etat.enCours){     // une série d'évaluation avait été commencée et n'a pas été terminée : comptée comme non réussie (compteur déjà remis à zéro au départ)
     const id=etat.enCours.id,niv=etat.enCours.niveau||etat.maxNiveau;etat.enCours=null;etat.serie=0;ecrireEtat();avisAbandon=true;
@@ -416,7 +451,8 @@ function demarrerSession(){
   majRegime();
   if(URL_ENVOI){fetch(`${URL_ENVOI}?action=progression&prenom=${encodeURIComponent(eleve.prenom)}&nom=${encodeURIComponent(eleve.nom)}`).then(r=>r.json()).then(o=>{
     if(o&&o.trouve){const e={maxNiveau:Math.min(3,Math.max(1,+o.maxNiveau||1)),serie:+o.serie||0,valide:!!o.valide};if(rang(e)>rang(etat)&&!document.querySelector('#zone .barre')){etat=e;ecrireEtat();majRegime()}}}).catch(()=>{})}}
-try{const m=JSON.parse(localStorage.getItem('eleveLiaisons')||'null');if(m&&m.prenom&&m.nom){$('prenom').value=m.prenom;$('nom').value=m.nom;eleve={prenom:propre(m.prenom),nom:propre(m.nom).toUpperCase()}}}catch(e){}
+if(IMP){document.body.classList.add('imp');$('prenom').value=IMP.prenom;$('nom').value=IMP.nom.toUpperCase();$('prenom').readOnly=$('nom').readOnly=true;eleve={prenom:IMP.prenom,nom:IMP.nom.toUpperCase()}}
+else try{const m=JSON.parse(localStorage.getItem('eleveLiaisons')||'null');if(m&&m.prenom&&m.nom){$('prenom').value=m.prenom;$('nom').value=m.nom;eleve={prenom:propre(m.prenom),nom:propre(m.nom).toUpperCase()}}}catch(e){}
 $('identite').onsubmit=ev=>{ev.preventDefault();if(!nomValide())return;
   eleve={prenom:propre($('prenom').value),nom:propre($('nom').value).toUpperCase()};saisieOuverte=false;
   try{localStorage.setItem('eleveLiaisons',JSON.stringify(eleve))}catch(e){}
@@ -431,7 +467,7 @@ function majProg(){
 // mode évaluation / entraînement
 function choisirRegime(r){regime=r;if(r==='train')mode='melange';majRegime()}
 function majRegime(){
-  document.body.classList.toggle('eval',regime==='eval');
+  document.body.classList.toggle('eval',regime!=='train');
   document.querySelectorAll('#regimes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===regime));
   majProg();
   // entraînement : on ne choisit que les niveaux déjà débloqués au moins une fois
@@ -439,6 +475,11 @@ function majRegime(){
   document.querySelectorAll('#modes .niv,#modes2 .niv,#modes3 .niv').forEach(()=>{});
   if(regime==='train'){choisir(mode);return}
   arreterChrono();
+  if(regime==='imp'){
+    const avisI=avisAbandon?`<p class="consigne" style="color:var(--or)">La série précédente n'a pas été terminée : elle ne compte pas.</p>`:'';avisAbandon=false;
+    const kk=impE.k;
+    zone.innerHTML=`<div class="carte">${avisI}<p class="consigne">Séries imposées : niveau ${IMP.niveau}<small>${IMP.n} série${IMP.n>1?'s':''} à réussir : 10 bonnes réponses et une note d'au moins ${fmt(IMP.min)} / 20 (la rapidité compte), avec une limite de temps par question. Une série non réussie ne compte pas : il faut la refaire. <b>Une série commencée doit être terminée : si tu quittes la page avant la fin, elle ne compte pas.</b><br>Séries validées : <b>${kk} / ${IMP.n}</b>${kk>=IMP.n?' — ✓ toutes les séries imposées sont faites.':''}</small></p><div class="actions"><button class="btn" id="lancer">${kk>=IMP.n?'Série supplémentaire (facultative)':'Lancer la série'}</button></div></div>`;
+    $('lancer').onclick=lancer;return}
   const niv=etat.maxNiveau;
   const avis=avisAbandon?`<p class="consigne" style="color:var(--or)">La série précédente n'a pas été terminée : elle est comptée comme non réussie (note 0, compteur d'affilée remis à zéro).</p>`:'';avisAbandon=false;
   zone.innerHTML=etat.valide?`<div class="carte fin"><div class="gros">✔</div><p class="consigne">Validation totale : les trois niveaux sont réussis.<small>Tu peux continuer à t'exercer en mode entraînement.</small></p><div class="actions" style="justify-content:center"><button class="btn" id="versTrain">Passer en entraînement</button></div></div>`
@@ -447,7 +488,11 @@ function majRegime(){
 document.querySelectorAll('#regimes button').forEach(b=>b.onclick=()=>choisirRegime(b.dataset.r));
 function bloquerUI(b){document.querySelectorAll('#regimes button').forEach(x=>x.disabled=b);$('chgNom').disabled=b}
 function lancer(){
-  if(regime==='eval'){mode=['melange','melange2','melange3'][etat.maxNiveau-1];nivSerie=etat.maxNiveau;
+  if(regime==='imp'){
+    mode=['melange','melange2','melange3'][IMP.niveau-1];nivSerie=IMP.niveau;idSerie=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    impE.enCours={id:idSerie,niveau:IMP.niveau};ecrireImp();serieEnCours=true;bloquerUI(true);
+    envoyerCharge({type:'debut',id:idSerie,sansCorrection:true,feuille:FEUILLE_IMPOSEE,prenom:eleve.prenom,nom:eleve.nom,note:0,max:20,fautes:10,duree:0,date:new Date().toISOString(),detail:[`Série imposée — niveau ${IMP.niveau} : commencée, non terminée`]})}
+  else if(regime==='eval'){mode=['melange','melange2','melange3'][etat.maxNiveau-1];nivSerie=etat.maxNiveau;
     // la série est enregistrée dès son départ : le compteur d'affilée est remis à zéro tout de suite (il est rétabli +1 seulement si la série est réussie)
     idSerie=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     etat.enCours={id:idSerie,precedent:etat.serie,niveau:nivSerie,debut:new Date().toISOString()};etat.serie=0;ecrireEtat();majProg();
@@ -473,6 +518,12 @@ const fmt=x=>(Math.round(x*10)/10).toString().replace('.',',');
 const pleinQ=t=>TEMPS_PLEIN[t]||15, limiteQ=t=>pleinQ(t)*FACTEUR_LIMITE;
 const ptsQ=(t,type)=>{const tp=pleinQ(type),L=limiteQ(type);return t<=tp?POINTS_Q:Math.max(PLANCHER,POINTS_Q-(POINTS_Q-PLANCHER)*(t-tp)/(L-tp))};
 function noteSerie(){const ents=journal.slice(nbDebut);return {ents,n:ents.filter(e=>e.juste).length,pts:ents.reduce((a,e)=>a+(e.juste?ptsQ(e.duree,e.type):0),0)}}
+function progresserImp(n,pts){
+  serieEnCours=false;bloquerUI(false);impE.enCours=null;
+  const ok=n===10&&pts>=IMP.min-1e-9;if(ok)impE.k++;ecrireImp();
+  infoImposee=`Série imposée niveau ${IMP.niveau} : ${ok?'validée':'NON validée'} (${fmt(pts)} / 20, minimum ${fmt(IMP.min)}) — séries validées : ${impE.k} / ${IMP.n}`;
+  return (ok?`✓ Série validée. `:n<10?`✗ Il faut 10 bonnes réponses : cette série ne compte pas, il faut la refaire. `:`✗ Dix bonnes réponses, mais trop lentes (${fmt(pts)} / 20, minimum ${fmt(IMP.min)}) : cette série ne compte pas. `)+`Séries validées : ${impE.k} / ${IMP.n}${impE.k>=IMP.n?' — ✓ toutes les séries imposées sont faites.':''}`}
+let infoImposee='';
 function envoyerProgression(){
   if(!URL_ENVOI)return;
   const charge={type:'progression',feuille:FEUILLE+' N1',prenom:eleve.prenom,nom:eleve.nom,maxNiveau:etat.maxNiveau,serie:etat.serie,valide:etat.valide,dateValide:etat.dateValide||'',date:new Date().toISOString()};
@@ -481,7 +532,7 @@ function envoyerCharge(charge){if(URL_ENVOI)fetch(URL_ENVOI,{method:'POST',mode:
 // limite de temps par question (évaluation)
 function arreterChrono(){clearInterval(horloge);horloge=null;const c=zone.querySelector('.chronoQ');if(c)c.remove()}
 function demarrerChrono(){
-  arreterChrono();if(regime!=='eval')return;
+  arreterChrono();if(regime!=='eval'&&regime!=='imp')return;
   const q=serie[k],lim=limiteQ(q.type),plein=pleinQ(q.type),debut=performance.now(),carte=zone.querySelector('.carte');if(!carte)return;
   carte.insertAdjacentHTML('afterbegin','<div class="chronoQ"><i></i><span></span></div>');
   const bar=carte.querySelector('.chronoQ i'),txt=carte.querySelector('.chronoQ span');
@@ -496,19 +547,74 @@ const NIV_MODE={melange:1,reconnaitre:1,retrouver:1,torseur:1,ddl:1,melange2:2,v
 function envoyer(n){
   const p=$('envoi');if(!p)return;
   if(!URL_ENVOI){p.textContent='Élève : '+eleve.prenom+' '+eleve.nom;return}
-  const ev=regime==='eval',niv=ev?nivSerie:(NIV_MODE[mode]||1),b=document.querySelector(`[data-m="${mode}"]`),{ents,pts}=noteSerie();
-  const reussie=n===10&&pts>=NOTE_MIN;
-  const charge={type:'serie',feuille:ev?FEUILLE+' N'+niv:FEUILLE_ENTRAINEMENT,prenom:eleve.prenom,nom:eleve.nom,note:ev?Math.round(pts*10)/10:n,max:ev?20:10,fautes:10-n,
+  const ev=regime==='eval'||regime==='imp',imp=regime==='imp',niv=ev?nivSerie:(NIV_MODE[mode]||1),b=document.querySelector(`[data-m="${mode}"]`),{ents,pts}=noteSerie();
+  const reussie=n===10&&pts>=(imp?IMP.min:NOTE_MIN)-1e-9;
+  const charge={type:'serie',feuille:imp?FEUILLE_IMPOSEE:ev?FEUILLE+' N'+niv:FEUILLE_ENTRAINEMENT,prenom:eleve.prenom,nom:eleve.nom,note:ev?Math.round(pts*10)/10:n,max:ev?20:10,fautes:10-n,
     duree:Math.round((Date.now()-t0)/1000),date:new Date().toISOString(),
-    detail:[`${ev?'Évaluation':'Entraînement'} — niveau ${niv} : ${ev?'tout mélangé':(b?b.textContent:mode)}${ev?` — ${n} / 10 bonnes réponses, note ${fmt(pts)} / 20, série ${reussie?'réussie':'non réussie'} (minimum ${NOTE_MIN})`:''}`].concat(ents.map((e,i)=>`Q${i+1} ${e.type} ${e.liaison}${e.vue&&e.vue!=='complet'?' ('+e.vue+')':''} : ${e.juste?'OK':'faux'} ${e.duree} s${ev&&e.juste?' -> '+fmt(ptsQ(e.duree,e.type)):''}${e.erreurs.length?' ['+e.erreurs.join(', ')+']':''}`))};
+    detail:[`${imp?'Série imposée':ev?'Évaluation':'Entraînement'} — niveau ${niv} : ${ev?'tout mélangé':(b?b.textContent:mode)}${ev?` — ${n} / 10 bonnes réponses, note ${fmt(pts)} / 20, série ${reussie?'réussie':'non réussie'} (minimum ${fmt(imp?IMP.min:NOTE_MIN)})${imp?' — '+infoImposee.replace(/^Série imposée niveau \d : /,''):''}`:''}`].concat(ents.map((e,i)=>`Q${i+1} ${e.type} ${e.liaison}${e.vue&&e.vue!=='complet'?' ('+e.vue+')':''} : ${e.juste?'OK':'faux'} ${e.duree} s${ev&&e.juste?' -> '+fmt(ptsQ(e.duree,e.type)):''}${e.erreurs.length?' ['+e.erreurs.join(', ')+']':''}`))};
   if(ev){charge.id=idSerie;charge.sansCorrection=true}
   p.textContent='Envoi de ta note…';
   const essai=()=>fetch(URL_ENVOI,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(charge)})
     .then(()=>{p.textContent='Note envoyée pour '+eleve.prenom+' '+eleve.nom+'.'})
     .catch(()=>{p.innerHTML='Envoi impossible (connexion ?). <button class="lien" id="reenvoi" type="button">Réessayer</button>';$('reenvoi').onclick=essai});
   essai()}
+/* ======================= Page de réglage (ouvrir la page avec ?admin) ======================= */
+// MDP : empreinte (PBKDF2-SHA-256) du mot de passe enseignant ; jamais le mot de passe. Tant que MDP vaut null, la page ?admin ne permet que d'en définir un :
+// saisir un mot de passe, la page calcule la ligne à coller à la place de la ligne « const MDP=… » ci-dessous.
+// Limite : la page est publique et statique ; ce verrou empêche l'accès au formulaire, il ne protège pas les liens déjà fabriqués.
+const MDP=null;
+async function empreinte(mdp,sel,iter){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sel),iterations:iter},k,256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function formMdp(a){
+  a.innerHTML=`<h2>Réglages enseignant</h2><p class="aide">${MDP?'Page protégée.':'Aucun mot de passe n\'est encore défini dans ce fichier : choisis-en un, la page calcule la ligne à coller dans le fichier.'}</p>
+   ${MDP?`<form id="fVerrou"><label for="mdp">Mot de passe</label><input type="password" id="mdp" autocomplete="current-password"> <button class="btn" type="submit">Ouvrir</button></form>`
+   :`<label for="nmdp">Nouveau mot de passe (8 caractères minimum)</label><input type="text" id="nmdp" autocomplete="off"><br><button class="btn" id="calc" type="button">Calculer</button><textarea id="sortieMdp" readonly rows="3"></textarea><p class="aide">Dans <code>quiz-liaisons.html</code>, remplacer la ligne <code>const MDP=null;</code> par la ligne ci-dessus, puis rouvrir la page <code>?admin</code>.</p>`}
+   <p class="aide" id="msgVerrou"></p>`;
+  if(MDP)$('fVerrou').onsubmit=async ev=>{ev.preventDefault();
+    if(!window.crypto||!crypto.subtle){$('msgVerrou').textContent='Ce navigateur ne permet pas la vérification (ouvrir la page en https).';return}
+    if(await empreinte($('mdp').value,MDP.sel,MDP.iter)===MDP.hash)formAdmin(a);else{$('msgVerrou').textContent='Mot de passe incorrect.';$('mdp').value=''}};
+  else $('calc').onclick=async()=>{const m=$('nmdp').value;if(m.length<8){$('sortieMdp').value='Au moins 8 caractères.';return}
+    if(!window.crypto||!crypto.subtle){$('sortieMdp').value='Ce navigateur ne permet pas le calcul (ouvrir la page en https).';return}
+    const sel=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    $('sortieMdp').value=`const MDP={sel:'${sel}',iter:150000,hash:'${await empreinte(m,sel,150000)}'};`}}
+function formAdmin(a){
+  a.innerHTML=`<h2>Réglages enseignant</h2><p class="aide">Version ${VERSION_HTML}. Les réglages sont portés par le lien lui-même : rien n'est stocké sur un serveur et rien n'est protégé (un élève curieux peut modifier son propre lien).</p>
+   <h3>Adresse du script Google</h3><input type="text" id="aUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${URL_ENVOI}">
+   <h3>Imposer des séries à un élève (facultatif)</h3>
+   <p class="aide">Le lien obtenu est personnel : nom et niveau sont figés, l'élève doit réussir le nombre de séries demandé (10 bonnes réponses et au moins la note minimale, avec la limite de temps). Une série non réussie ou abandonnée ne compte pas. Chaque série est enregistrée dans l'onglet « Imposées V3 liaisons » avec la mention « Série imposée » ; elle ne modifie pas la progression par niveaux. Laisser le prénom et le nom vides pour un lien ordinaire.</p>
+   <label for="aJeton">Liste des élèves lue dans la feuille Google (jeton du script)</label><input type="password" id="aJeton" autocomplete="off" style="max-width:14em"> <button class="btn" type="button" id="aCharger">Charger la liste</button> <span class="aide" id="aListeMsg"></span>
+   <select id="aListe" hidden></select>
+   <label for="aPrenom">Prénom</label><input type="text" id="aPrenom"><label for="aNom">NOM</label><input type="text" id="aNom">
+   <label for="aNiveau">Niveau</label><select id="aNiveau"><option value="1">Niveau 1</option><option value="2">Niveau 2</option><option value="3">Niveau 3</option></select>
+   <label for="aN">Nombre de séries à réussir</label><input type="number" id="aN" min="1" max="10" value="2">
+   <label for="aMin">Note minimale (sur 20)</label><input type="number" id="aMin" min="0" max="20" step="0.5" value="${NOTE_MIN}">
+   <h3>Lien à donner aux élèves</h3><textarea id="aLien" readonly rows="4"></textarea>
+   <button class="btn" type="button" id="aCopier">Copier le lien</button><button class="btn sec" type="button" id="aOuvrir">Ouvrir le lien (test)</button> <span class="aide" id="aMsg"></span>`;
+  const maj=()=>{
+    const o={},u=$('aUrl').value.trim();if(u)o.urlEnvoi=u;
+    const pr=propre($('aPrenom').value),no=propre($('aNom').value);
+    if(pr&&no)o.impose={prenom:pr,nom:no,niveau:+$('aNiveau').value,n:Math.max(1,Math.min(10,parseInt($('aN').value,10)||1)),min:Math.max(0,Math.min(20,parseFloat(String($('aMin').value).replace(',','.'))||0))};
+    const base=location.href.split(/[?#]/)[0];
+    $('aLien').value=Object.keys(o).length?base+'#cfg='+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_'):base;
+    $('aMsg').textContent=u&&!/^https:\/\/script\.google\.com\/macros\//.test(u)?'Adresse de script non reconnue (elle sera ignorée).':''};
+  a.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',maj));
+  $('aListe').onchange=()=>{const v=$('aListe').value;if(v){const [no,pr]=v.split('|');$('aNom').value=no;$('aPrenom').value=pr}maj()};
+  $('aCharger').onclick=async()=>{const m=$('aListeMsg'),u=$('aUrl').value.trim(),j=$('aJeton').value.trim();
+    if(!/^https:\/\/script\.google\.com\/macros\//.test(u)||!j){m.textContent='Adresse du script et jeton nécessaires.';return}
+    m.textContent='Chargement…';
+    try{const o=await (await fetch(`${u}?action=eleves&jeton=${encodeURIComponent(j)}`)).json();
+      if(o.erreur){m.textContent='Jeton refusé.';return}
+      $('aListe').innerHTML='<option value="">— choisir un élève —</option>'+o.eleves.map(e=>`<option value="${e.nom}|${e.prenom}">${e.nom} ${e.prenom}</option>`).join('');$('aListe').hidden=false;m.textContent=o.eleves.length+' élève(s).'}
+    catch(e){m.textContent='Liste illisible (script, jeton ou connexion).'}};
+  $('aCopier').onclick=async()=>{try{await navigator.clipboard.writeText($('aLien').value);$('aMsg').textContent='Lien copié.'}catch(e){$('aLien').select();$('aMsg').textContent='Copie manuelle : Ctrl+C.'}};
+  $('aOuvrir').onclick=()=>window.open($('aLien').value,'_blank');
+  maj()}
+function ouvrirPageAdmin(){document.body.classList.add('admin');const a=$('admin');a.hidden=false;formMdp(a)}
 $('version').textContent='Version '+VERSION_HTML;
-afficherNom();
-if(eleve.nom)demarrerSession();
+if(/[?&]admin\b/.test(location.search))ouvrirPageAdmin();
+if(!/[?&]admin\b/.test(location.search)){afficherNom();
+if(eleve.nom)demarrerSession()}
 }
 </script>
