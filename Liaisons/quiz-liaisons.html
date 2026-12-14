@@ -404,7 +404,7 @@ function choisir(m){mode=m;document.querySelectorAll('#modes button,#modes2 butt
 document.querySelectorAll('#modes button,#modes2 button,#modes3 button').forEach(b=>b.onclick=()=>choisir(b.dataset.m));
 
 // ---------- identification de l'élève, progression par niveaux et enregistrement dans la feuille Google ----------
-const URL_ENVOI_DEFAUT='';   // À REMPLIR : adresse /exec du déploiement Apps Script de la NOUVELLE feuille Google. Vide = rien n'est envoyé (l'élève voit seulement son nom).
+const URL_ENVOI_DEFAUT='https://script.google.com/macros/s/AKfycbwZqOW2PFO5PSh_jcaM6DrB_MKqQBYAuIpSBoIEFLRfohOhjHbVPVIu5S0SgEBIsEZaZw/exec';   // À REMPLIR : adresse /exec du déploiement Apps Script de la NOUVELLE feuille Google. Vide = rien n'est envoyé (l'élève voit seulement son nom).
 // Variante sans modifier le fichier : ouvrir la page avec ?script=<adresse /exec> (seules les adresses script.google.com/macros/ sont acceptées).
 // Réglages portés par le lien : ...#cfg=<json encodé en base64> (créé par la page ?admin) : adresse du script et, éventuellement, séries imposées à un élève.
 const CFG=(()=>{try{
